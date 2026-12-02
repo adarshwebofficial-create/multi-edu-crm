@@ -1,0 +1,104 @@
+import { NextRequest } from "next/server";
+import { withApiHandler, ApiError } from "@/lib/server/errors";
+import { requireRole } from "@/lib/server/auth";
+import { ensureMongoConnected } from "@/lib/server/db";
+import { UserModel, MembershipModel } from "@/lib/server/models";
+import { hashPassword } from "@/lib/server/password";
+import { logger } from "@/lib/server/logger";
+
+export const dynamic = "force-dynamic";
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  return withApiHandler(async () => {
+    await requireRole(["super_admin"]);
+    await ensureMongoConnected();
+
+    const { id: userId } = await params;
+
+    if (!userId || !/^[0-9a-fA-F]{24}$/.test(userId)) {
+      throw ApiError.BadRequest("Invalid user ID.");
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      throw ApiError.BadRequest("Request body must be valid JSON.");
+    }
+
+    const { action, status } = body as { action?: string; status?: string };
+
+    const user = await UserModel.findById(userId).exec();
+    if (!user) {
+      throw ApiError.NotFound("User not found.");
+    }
+
+    switch (action) {
+      case "suspend": {
+        if (user.status === "suspended") {
+          throw ApiError.BadRequest("User is already suspended.");
+        }
+        user.status = "suspended";
+        await user.save();
+
+        // Also suspend all memberships
+        await MembershipModel.updateMany(
+          { userId: user._id, status: "active" },
+          { $set: { status: "suspended" } }
+        ).exec();
+
+        logger.info("Super admin: user suspended", {
+          targetUserId: userId,
+          targetEmail: user.email,
+        });
+
+        return { success: true, message: `User "${user.name}" has been suspended.` };
+      }
+
+      case "activate": {
+        if (user.status === "active") {
+          throw ApiError.BadRequest("User is already active.");
+        }
+        user.status = "active";
+        await user.save();
+
+        logger.info("Super admin: user activated", {
+          targetUserId: userId,
+          targetEmail: user.email,
+        });
+
+        return { success: true, message: `User "${user.name}" has been activated.` };
+      }
+
+      case "force-reset-password": {
+        const newPassword = `Reset@${Date.now().toString(36)}`;
+        const passwordHash = await hashPassword(newPassword);
+        user.passwordHash = passwordHash;
+        await user.save();
+
+        // Increment tokenVersion to revoke all sessions
+        await UserModel.updateOne(
+          { _id: user._id },
+          { $inc: { tokenVersion: 1 } }
+        ).exec();
+
+        logger.info("Super admin: force password reset", {
+          targetUserId: userId,
+          targetEmail: user.email,
+        });
+
+        return {
+          success: true,
+          message: `Password reset for "${user.name}". New password: ${newPassword}`,
+          newPassword,
+        };
+      }
+
+      default:
+        throw ApiError.BadRequest("Invalid action. Use: suspend, activate, force-reset-password.");
+    }
+  });
+}

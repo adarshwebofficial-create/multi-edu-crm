@@ -1,0 +1,354 @@
+import mongoose from "mongoose";
+import slugify from "slugify";
+import { logger } from "./logger";
+import { ApiError } from "./errors";
+import { ensureMongoConnected } from "./db";
+import { InstituteModel, MembershipModel, UserModel } from "./models";
+import {
+  InstituteSignupInput,
+  LoginInput,
+  strongPasswordSchema,
+} from "./validation";
+import { checkPasswordStrength, hashPassword, verifyPassword } from "./password";
+import { createSession, setSessionCookie } from "./session";
+import { SessionInfo, toPublicInstitute, toPublicUser } from "./auth";
+import { MEMBERSHIP_ROLE_LABELS } from "./roles";
+
+export function normalizeEmail(input: string): string {
+  return input.trim().toLowerCase();
+}
+
+export function slugifyInstituteName(name: string): string {
+  const base = slugify(name, {
+    lower: true,
+    strict: true,
+    remove: /[*+~.()'"!:@,]/g,
+  });
+  return base.replace(/-+/g, "-").replace(/^-+|-+$/g, "").slice(0, 56);
+}
+
+async function generateUniqueSlug(candidateName: string): Promise<string> {
+  const base = slugifyInstituteName(candidateName);
+  if (!base) {
+    throw ApiError.BadRequest(
+      "Institute name could not be converted to a valid slug. Please use letters and numbers."
+    );
+  }
+  const existingCount = await InstituteModel.countDocuments({ slug: base }).exec();
+  if (existingCount === 0) return base;
+  let suffix = 2;
+  while (true) {
+    const candidate = `${base}-${suffix}`;
+    const c = await InstituteModel.countDocuments({ slug: candidate }).exec();
+    if (c === 0) return candidate;
+    suffix += 1;
+    if (suffix > 9999) {
+      throw ApiError.Internal("Could not allocate a unique institute slug.");
+    }
+  }
+}
+
+// MongoDB Atlas may throw transient errors on first write to a new collection
+// (e.g. "Unable to write to collection X due to catalog changes"). Retry once.
+const TRANSIENT_ERROR_PATTERN = /catalog changes|please retry/i;
+
+function isTransientTxError(err: unknown): boolean {
+  const msg = (err as Error)?.message ?? "";
+  return TRANSIENT_ERROR_PATTERN.test(msg);
+}
+
+export async function signupInstituteOwner(
+  input: InstituteSignupInput
+): Promise<SessionInfo> {
+  await ensureMongoConnected();
+
+  strongPasswordSchema.parse(input.password);
+
+  const pwCheck = checkPasswordStrength(input.password);
+  if (!pwCheck.valid) {
+    throw ApiError.Unprocessable("Password is not strong enough.", {
+      code: "E_WEAK_PASSWORD",
+      details: pwCheck.issues,
+    });
+  }
+
+  const normalizedEmail = normalizeEmail(input.email);
+
+  const existingUser = await UserModel.findOne({
+    emailNormalized: normalizedEmail,
+  })
+    .lean()
+    .exec();
+  if (existingUser) {
+    throw ApiError.Conflict(
+      "An account with that email already exists. Please sign in instead.",
+      { code: "E_EMAIL_TAKEN", details: { email: normalizedEmail } }
+    );
+  }
+
+  const slug = await generateUniqueSlug(input.instituteName);
+
+  const passwordHash = await hashPassword(input.password);
+
+  const initials = input.name
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const MAX_ATTEMPTS = 2;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const [newUserArr] = await UserModel.create(
+        [
+          {
+            name: input.name.trim(),
+            email: input.email.trim(),
+            emailNormalized: normalizedEmail,
+            passwordHash,
+            status: "active",
+            avatarInitials: initials,
+          },
+        ],
+        { session }
+      );
+      const [newInstituteArr] = await InstituteModel.create(
+        [
+          {
+            name: input.instituteName.trim(),
+            slug,
+            status: "active",
+            supportEmail: input.email.trim(),
+          },
+        ],
+        { session }
+      );
+      const [newMembershipArr] = await MembershipModel.create(
+        [
+          {
+            userId: newUserArr._id,
+            instituteId: newInstituteArr._id,
+            role: "institute_owner",
+            status: "active",
+            lastActiveAt: new Date(),
+          },
+        ],
+        { session }
+      );
+
+      await session.commitTransaction();
+
+      logger.info("Institute owner signup complete", {
+        userId: newUserArr._id.toString(),
+        instituteId: newInstituteArr._id.toString(),
+        slug: newInstituteArr.slug,
+        membershipId: newMembershipArr._id.toString(),
+      });
+
+      const token = await createSession({
+        userId: newUserArr._id.toString(),
+        membershipId: newMembershipArr._id.toString(),
+        instituteId: newInstituteArr._id.toString(),
+        role: "institute_owner",
+        tokenVersion: 0,
+      });
+
+      await setSessionCookie(token);
+
+      return {
+        user: toPublicUser(newUserArr),
+        institute: toPublicInstitute(newInstituteArr),
+        role: "institute_owner",
+        roleLabel: MEMBERSHIP_ROLE_LABELS.institute_owner,
+      };
+    } catch (err) {
+      try {
+        await session.abortTransaction();
+      } catch (abortErr) {
+        logger.error("Failed to abort transaction", {
+          error: (abortErr as Error).message,
+        });
+      }
+      if (err instanceof ApiError) throw err;
+
+      // Retry once on transient Atlas catalog-change errors
+      if (attempt < MAX_ATTEMPTS && isTransientTxError(err)) {
+        logger.warn("Transient transaction error, retrying\u2026", {
+          attempt,
+          error: (err as Error).message,
+        });
+        await new Promise((r) => setTimeout(r, 500));
+        continue;
+      }
+
+      logger.error("Signup transaction failed", {
+        error: (err as Error).message,
+      });
+      throw ApiError.Internal("Could not create account. Please try again.");
+    } finally {
+      session.endSession().catch(() => undefined);
+    }
+  }
+
+  // Should not reach here, but satisfy TypeScript
+  logger.error("Signup exhausted all retry attempts");
+  throw ApiError.Internal("Could not create account. Please try again.");
+}
+
+const GENERIC_LOGIN_ERROR = "Invalid email or password.";
+
+export async function loginWithPassword(input: LoginInput): Promise<SessionInfo> {
+  await ensureMongoConnected();
+  const normalizedEmail = normalizeEmail(input.email);
+
+  const user = await UserModel.findOne({ emailNormalized: normalizedEmail })
+    .select("+passwordHash")
+    .exec();
+
+  if (!user) {
+    logger.debug("Login failed: user not found", { emailHash: normalizedEmail });
+    await verifyPassword(input.password, "$2a$10$invalidbutlongenoughtotime");
+    throw ApiError.Unauthorized(GENERIC_LOGIN_ERROR, { code: "E_LOGIN_FAILED" });
+  }
+
+  const pwOk = await verifyPassword(input.password, user.passwordHash || "");
+  if (!pwOk) {
+    logger.debug("Login failed: bad password", {
+      userId: user._id.toString(),
+    });
+    throw ApiError.Unauthorized(GENERIC_LOGIN_ERROR, { code: "E_LOGIN_FAILED" });
+  }
+
+  if (user.status !== "active") {
+    if (user.status === "pending") {
+      const pendingMembership = await MembershipModel.findOne({ userId: user._id });
+      if (pendingMembership?.role === "student") {
+        throw ApiError.Forbidden("Aapka registration submit ho chuka hai. Coaching owner ke approval ke baad aap login kar sakenge.", {
+          code: "E_REGISTRATION_PENDING",
+        });
+      }
+      throw ApiError.Forbidden("Your account is pending verification.", {
+        code: "E_ACCOUNT_PENDING",
+      });
+    }
+    if (user.status === "suspended") {
+      throw ApiError.Forbidden("Your account has been suspended.", {
+        code: "E_ACCOUNT_SUSPENDED",
+      });
+    }
+    if (user.status === "banned") {
+      throw ApiError.Forbidden("Your account has been banned.", {
+        code: "E_ACCOUNT_BANNED",
+      });
+    }
+    throw ApiError.Forbidden("Your account is not active.", {
+      code: "E_ACCOUNT_INACTIVE",
+    });
+  }
+
+  // Prefer active membership; fall back to most recent if none active
+  // Prioritize higher-privilege roles (super_admin > institute_owner > admin > others)
+  const ROLE_PRIORITY: Record<string, number> = {
+    super_admin: 1, institute_owner: 2, admin: 3, counselor: 4,
+    teacher: 5, accountant: 6, student: 7, parent: 8,
+  };
+  let membership = await MembershipModel.findOne({
+    userId: user._id,
+    status: "active",
+  })
+    .sort({ updatedAt: -1 })
+    .exec();
+
+  // If multiple active memberships, prefer highest-privilege role
+  if (membership) {
+    const allActive = await MembershipModel.find({
+      userId: user._id,
+      status: "active",
+    }).sort({ updatedAt: -1 }).exec();
+    if (allActive.length > 1) {
+      allActive.sort((a, b) => {
+        const pa = ROLE_PRIORITY[a.role] ?? 99;
+        const pb = ROLE_PRIORITY[b.role] ?? 99;
+        if (pa !== pb) return pa - pb;
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+      membership = allActive[0];
+    }
+  }
+
+  if (!membership) {
+    // No active membership — check if any pending exists for better error message
+    membership = await MembershipModel.findOne({
+      userId: user._id,
+    })
+      .sort({ updatedAt: -1 })
+      .exec();
+  }
+
+  if (!membership) {
+    throw ApiError.Forbidden(
+      "Your account does not have an active institute membership.",
+      { code: "E_NO_ACTIVE_MEMBERSHIP" }
+    );
+  }
+
+  if (membership.status === "pending") {
+    if (membership.role === "student") {
+      throw ApiError.Forbidden("Aapka registration submit ho chuka hai. Coaching owner ke approval ke baad aap login kar sakenge.", {
+        code: "E_REGISTRATION_PENDING",
+      });
+    }
+    throw ApiError.Forbidden("Your institute membership is pending approval.", {
+      code: "E_MEMBERSHIP_PENDING",
+    });
+  }
+
+  if (membership.status !== "active") {
+    throw ApiError.Forbidden("Your institute membership is not active.", {
+      code: "E_MEMBERSHIP_INACTIVE",
+    });
+  }
+
+  const institute = await InstituteModel.findById(membership.instituteId).exec();
+  if (!institute || institute.status !== "active") {
+    throw ApiError.Forbidden("Your institute is not active.", {
+      code: "E_INSTITUTE_INACTIVE",
+    });
+  }
+
+  user.lastLoginAt = new Date();
+  membership.lastActiveAt = new Date();
+  await Promise.all([user.save(), membership.save()]);
+
+  // Re-fetch user to get tokenVersion (select: false by default)
+  const userWithToken = await UserModel.findById(user._id).select("+tokenVersion").lean().exec();
+
+  const token = await createSession({
+    userId: user._id.toString(),
+    membershipId: membership._id.toString(),
+    instituteId: institute._id.toString(),
+    role: membership.role,
+    tokenVersion: (userWithToken as any)?.tokenVersion || 0,
+  });
+  await setSessionCookie(token);
+
+  logger.info("User logged in", {
+    userId: user._id.toString(),
+    instituteId: institute._id.toString(),
+    role: membership.role,
+  });
+
+  const role = membership.role as keyof typeof MEMBERSHIP_ROLE_LABELS;
+  return {
+    user: toPublicUser(user),
+    institute: toPublicInstitute(institute),
+    role: membership.role,
+    roleLabel: MEMBERSHIP_ROLE_LABELS[role] ?? membership.role,
+  };
+}
