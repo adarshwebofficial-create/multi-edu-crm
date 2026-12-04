@@ -8,6 +8,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/plans";
+import { PlanLockCard } from "@/components/billing/PlanLockCard";
 
 interface Announcement {
   id: string;
@@ -37,6 +40,7 @@ const TARGET_LABELS: Record<string, string> = {
 };
 
 export default function AnnouncementsPage() {
+  const { user, hydrated } = useAuth();
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -121,6 +125,24 @@ export default function AnnouncementsPage() {
   }
 
   const list = Array.isArray(announcements) ? announcements : [];
+
+  if (
+    hydrated &&
+    !hasPlanFeature(
+      user?.subscriptionPlan,
+      user?.subscriptionStatus,
+      user?.subscriptionExpiresAt,
+      "announcements"
+    )
+  ) {
+    return (
+      <PlanLockCard
+        title="Announcements is a Paid Feature"
+        description="Broadcast important coaching notices and pinned updates to students & staff starting from the Starter plan (₹50/month)."
+        requiredPlanLabel="Starter Plan (₹50/mo) & Above"
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

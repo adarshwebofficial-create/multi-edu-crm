@@ -8,6 +8,7 @@ import {
   DiscountCodeModel,
   PlatformSettingModel,
 } from "@/lib/server/models";
+import { getCashfreeEnv, isCashfreeConfigured } from "@/lib/server/cashfree";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export async function GET() {
         subscriptionBillingCycle: institute?.subscriptionBillingCycle || null,
       },
       upiConfig,
+      cashfreeEnabled: isCashfreeConfigured(),
+      cashfreeEnv: getCashfreeEnv(),
       recentPayments: recentPayments.map((p) => ({
         id: p._id.toString(),
         planId: p.planId,
@@ -73,10 +76,10 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
 
-    // Handle Trial activation
+    // Handle Trial activation — always starts on "free_trial" (Starter limits)
+    // so trial users cannot unlock Growth/Pro Enterprise features for free.
     if (body.action === "start_trial") {
-      const selectedPlan = (body.planId || "growth").trim().toLowerCase();
-      const planToSet = ["starter", "growth", "enterprise"].includes(selectedPlan) ? selectedPlan : "growth";
+      const planToSet = "free_trial";
       const trialDays = 7;
       const trialEnd = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000);
 
@@ -92,7 +95,7 @@ export async function POST(req: NextRequest) {
 
       return {
         success: true,
-        message: `Your ${trialDays}-day free trial is now active!`,
+        message: `Your ${trialDays}-day free trial (Starter limits) is now active!`,
         subscriptionPlan: planToSet,
         subscriptionStatus: "trial",
         subscriptionExpiresAt: trialEnd.toISOString(),

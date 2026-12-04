@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SUBSCRIPTION_PLANS, PlanId, BillingCycle } from "@/lib/plans";
+import { openCashfreePopupCheckout } from "@/lib/cashfree-sdk";
 import {
   PiCheck,
   PiQrCode,
@@ -57,10 +58,39 @@ export default function SubscribePage() {
   const [utrSuccessMsg, setUtrSuccessMsg] = useState<string | null>(null);
   const [utrErrorMsg, setUtrErrorMsg] = useState<string | null>(null);
   const [activatingTrial, setActivatingTrial] = useState(false);
+  const [cashfreeEnabled, setCashfreeEnabled] = useState(false);
+  const [payingCashfree, setPayingCashfree] = useState(false);
+  const [cashfreeStatusMsg, setCashfreeStatusMsg] = useState<string | null>(null);
+  const [cashfreeErrorMsg, setCashfreeErrorMsg] = useState<string | null>(null);
 
-  // Fetch UPI info + resync the session. The session is refreshed because the
-  // dashboard gate now keys off `subscriptionSelectedAt`, and this page can be
-  // reached directly (bookmark, refresh) with a stale client-side session.
+  // Verify a Cashfree order (after popup closes or return_url redirect)
+  async function verifyCashfreeOrder(orderId: string) {
+    try {
+      setPayingCashfree(true);
+      setCashfreeErrorMsg(null);
+      const res = await fetch("/api/subscription/cashfree/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success && json.data?.paid) {
+        setCashfreeStatusMsg("Payment verified! Your plan is now active. Redirecting to dashboard…");
+        await refresh();
+        setTimeout(() => {
+          router.replace("/dashboard");
+        }, 1200);
+      } else {
+        setCashfreeErrorMsg(json?.data?.message || json?.error?.message || "Payment was not completed.");
+      }
+    } catch {
+      setCashfreeErrorMsg("Could not verify payment status. Please try again.");
+    } finally {
+      setPayingCashfree(false);
+    }
+  }
+
+  // Fetch UPI/Cashfree config + resync session + check return_url ?cf_order_id=
   useEffect(() => {
     async function loadUpi() {
       try {
@@ -69,12 +99,23 @@ export default function SubscribePage() {
         if (json.success && json.data?.upiConfig) {
           setUpiConfig(json.data.upiConfig);
         }
+        if (json.success && json.data?.cashfreeEnabled) {
+          setCashfreeEnabled(true);
+        }
       } catch {
         // use default
       }
     }
     loadUpi();
     void refresh();
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const cfOrderId = params.get("cf_order_id");
+      if (cfOrderId) {
+        void verifyCashfreeOrder(cfOrderId);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -156,6 +197,47 @@ export default function SubscribePage() {
       setDiscountError("Could not verify discount code. Please try again.");
     } finally {
       setVerifyingCode(false);
+    }
+  }
+
+  async function handlePayWithCashfree() {
+    setPayingCashfree(true);
+    setCashfreeErrorMsg(null);
+    setCashfreeStatusMsg(null);
+    try {
+      const res = await fetch("/api/subscription/cashfree/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId: selectedPlan,
+          billingCycle,
+          discountCode: appliedDiscount?.code,
+          source: "subscribe",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data?.paymentSessionId) {
+        setCashfreeErrorMsg(json?.error?.message || "Could not start Cashfree checkout.");
+        setPayingCashfree(false);
+        return;
+      }
+
+      const { orderId, paymentSessionId, environment } = json.data;
+      const result = await openCashfreePopupCheckout({
+        paymentSessionId,
+        mode: environment === "production" ? "production" : "sandbox",
+      });
+
+      if (result?.error) {
+        setCashfreeErrorMsg(result.error.message || "Payment cancelled or failed.");
+        setPayingCashfree(false);
+        return;
+      }
+
+      await verifyCashfreeOrder(orderId);
+    } catch (err: any) {
+      setCashfreeErrorMsg(err?.message || "Failed to launch Cashfree checkout.");
+      setPayingCashfree(false);
     }
   }
 
@@ -404,9 +486,51 @@ export default function SubscribePage() {
 
         {/* Payment & Activation Section */}
         <div className="bg-white border border-[#CBD5E1] rounded-2xl p-6 sm:p-8 shadow-xs max-w-4xl mx-auto space-y-8">
+          {cashfreeEnabled && (
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-[#007AFF]/[0.06] via-white to-[#34C759]/[0.05] border border-[#007AFF]/20 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#007AFF]/10 text-[#007AFF] text-[11px] font-heading font-600 mb-1.5">
+                    <PiSparkle size={12} />
+                    <span>Instant Activation (No UTR Needed)</span>
+                  </span>
+                  <h2 className="font-heading font-700 text-lg text-[#0F172A] tracking-tight">
+                    Pay ₹{finalAmount} Instantly via Cashfree
+                  </h2>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Scan Dynamic UPI QR, GPay, PhonePe, Paytm or Cards — plan activates automatically in 2 seconds.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  onClick={handlePayWithCashfree}
+                  disabled={payingCashfree}
+                  icon={payingCashfree ? <PiSpinner size={16} className="animate-spin" /> : <PiShieldCheck size={17} />}
+                  className="flex-shrink-0"
+                >
+                  {payingCashfree ? "Processing…" : `Pay ₹${finalAmount} Now`}
+                </Button>
+              </div>
+              {cashfreeStatusMsg && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
+                  <PiCheckCircle size={16} className="text-emerald-600 flex-shrink-0" />
+                  <span>{cashfreeStatusMsg}</span>
+                </div>
+              )}
+              {cashfreeErrorMsg && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
+                  <PiXCircle size={16} className="text-red-600 flex-shrink-0" />
+                  <span>{cashfreeErrorMsg}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <h2 className="font-heading font-800 text-xl text-[#0F172A] tracking-tight">
-              Pay via Direct UPI (No Gateway Charges)
+              {cashfreeEnabled ? "Or Pay via Direct UPI (Manual UTR)" : "Pay via Direct UPI (No Gateway Charges)"}
             </h2>
             <p className="text-xs text-[#64748B] mt-1">
               Pay ₹{finalAmount} directly via Google Pay, PhonePe, Paytm, or BHIM. Zero extra transaction fee.

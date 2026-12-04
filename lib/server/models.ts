@@ -1584,6 +1584,9 @@ export interface ISubscriptionPayment extends Document {
   discountAmount: number;
   finalAmount: number;
   utrNumber: string;
+  paymentGateway?: "manual_upi" | "cashfree";
+  gatewayOrderId?: string;
+  gatewayPaymentId?: string;
   status: "pending" | "approved" | "rejected";
   rejectionReason?: string;
   approvedBy?: mongoose.Types.ObjectId;
@@ -1652,6 +1655,20 @@ const SubscriptionPaymentSchema = new Schema<ISubscriptionPayment>(
       required: [true, "12-digit UPI UTR / Reference ID is required."],
       trim: true,
       index: true,
+    },
+    paymentGateway: {
+      type: String,
+      enum: ["manual_upi", "cashfree"],
+      default: "manual_upi",
+    },
+    gatewayOrderId: {
+      type: String,
+      trim: true,
+      index: true,
+    },
+    gatewayPaymentId: {
+      type: String,
+      trim: true,
     },
     status: {
       type: String,

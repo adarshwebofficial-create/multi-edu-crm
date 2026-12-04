@@ -1,9 +1,10 @@
 export type PlanId = "starter" | "growth" | "enterprise";
 export type BillingCycle = "monthly" | "annual";
 export type SubscriptionStatus = "trial" | "active" | "expired" | "grace_period";
+export type PlanFeatureKey = keyof PlanFeatureConfig["features"];
 
 export interface PlanFeatureConfig {
-  id: PlanId;
+  id: PlanId | "free_trial";
   name: string;
   tagline: string;
   monthlyPrice: number;
@@ -15,6 +16,10 @@ export interface PlanFeatureConfig {
   badge?: string;
   highlights: string[];
   features: {
+    examsAndResults: boolean;
+    studyMaterials: boolean;
+    announcements: boolean;
+    reports: boolean;
     whatsAppAlerts: boolean;
     whatsAppQueue: boolean;
     idCardGenerator: boolean;
@@ -25,6 +30,37 @@ export interface PlanFeatureConfig {
   };
 }
 
+export const FREE_TRIAL_PLAN: PlanFeatureConfig = {
+  id: "free_trial",
+  name: "7-Day Free Trial",
+  tagline: "Demo & evaluation access",
+  monthlyPrice: 0,
+  annualPrice: 0,
+  maxStudents: 15,
+  maxStaff: 1,
+  maxBatches: 1,
+  storageMb: 0,
+  highlights: [
+    "Up to 15 Active Students",
+    "1 Owner Admin Login",
+    "1 Batch",
+    "Basic Attendance, Fee Entry & Leads",
+  ],
+  features: {
+    examsAndResults: false,
+    studyMaterials: false,
+    announcements: false,
+    reports: false,
+    whatsAppAlerts: false,
+    whatsAppQueue: false,
+    idCardGenerator: false,
+    customLogoOnReceipts: false,
+    excelExport: false,
+    advancedAnalytics: false,
+    multipleStaffLogins: false,
+  },
+};
+
 export const SUBSCRIPTION_PLANS: Record<PlanId, PlanFeatureConfig> = {
   starter: {
     id: "starter",
@@ -32,18 +68,22 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanFeatureConfig> = {
     tagline: "For micro coaching & home tutors",
     monthlyPrice: 50,
     annualPrice: 500,
-    maxStudents: 75,
+    maxStudents: 60,
     maxStaff: 1,
     maxBatches: 3,
     storageMb: 150,
     highlights: [
-      "Up to 75 Active Students",
+      "Up to 60 Active Students",
       "1 Owner Admin Login",
       "Up to 3 Batches",
-      "Manual Attendance & Fee Records",
-      "150 MB Notes Storage",
+      "Tests & Results + Announcements",
+      "150 MB Study Material Storage",
     ],
     features: {
+      examsAndResults: true,
+      studyMaterials: true,
+      announcements: true,
+      reports: false,
       whatsAppAlerts: false,
       whatsAppQueue: false,
       idCardGenerator: false,
@@ -69,10 +109,14 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanFeatureConfig> = {
       "Up to 5 Staff/Teacher Logins",
       "Up to 10 Batches",
       "1-Click WhatsApp Parent Alerts (wa.me)",
-      "Auto Fee Dues & Defaulters List",
+      "Reports & Fee Defaulters List",
       "2 GB Study Material Cloud Storage",
     ],
     features: {
+      examsAndResults: true,
+      studyMaterials: true,
+      announcements: true,
+      reports: true,
       whatsAppAlerts: true,
       whatsAppQueue: false,
       idCardGenerator: false,
@@ -104,6 +148,10 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanFeatureConfig> = {
       "10 GB Cloud Storage",
     ],
     features: {
+      examsAndResults: true,
+      studyMaterials: true,
+      announcements: true,
+      reports: true,
       whatsAppAlerts: true,
       whatsAppQueue: true,
       idCardGenerator: true,
@@ -115,22 +163,57 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanFeatureConfig> = {
   },
 };
 
-export function getPlanConfig(planId?: string | null): PlanFeatureConfig {
-  const normalized = (planId || "").trim().toLowerCase();
+export function getEffectivePlanId(
+  planId?: string | null,
+  status?: string | null
+): string {
+  // Any account on "trial" status gets strictly "free_trial" limits,
+  // even if an older trial record had "growth" or "enterprise" stored in DB.
+  if (status === "trial") {
+    return "free_trial";
+  }
+  return planId || "free_trial";
+}
+
+export function getPlanConfig(planId?: string | null, status?: string | null): PlanFeatureConfig {
+  const effective = getEffectivePlanId(planId, status);
+  const normalized = effective.trim().toLowerCase();
   if (normalized === "enterprise" || normalized === "pro") {
     return SUBSCRIPTION_PLANS.enterprise;
   }
   if (normalized === "growth") {
     return SUBSCRIPTION_PLANS.growth;
   }
-  return SUBSCRIPTION_PLANS.starter;
+  if (normalized === "starter") {
+    return SUBSCRIPTION_PLANS.starter;
+  }
+  return FREE_TRIAL_PLAN;
 }
 
 export function isPlanActive(status?: string | null, expiresAt?: Date | string | null): boolean {
-  if (!status) return true; // Default trial/active if unspecified
+  if (!status) return false;
   if (status === "active" || status === "trial") {
     if (!expiresAt) return true;
     return new Date(expiresAt).getTime() > Date.now();
   }
   return false;
+}
+
+/**
+ * Strict plan-based feature gate.
+ * Free trial ("free_trial" / status="trial") gets demo limits only;
+ * Starter ("starter") unlocks Exams, Materials & Announcements;
+ * Growth ("growth") unlocks 1-click WhatsApp, Reports & 5 staff;
+ * Pro Enterprise ("enterprise") unlocks ID cards, Excel export, bulk queue, custom logo & analytics.
+ */
+export function hasPlanFeature(
+  planId: string | null | undefined,
+  status: string | null | undefined,
+  expiresAt: Date | string | null | undefined,
+  feature: PlanFeatureKey
+): boolean {
+  if (!isPlanActive(status, expiresAt)) {
+    return false;
+  }
+  return getPlanConfig(planId, status).features[feature];
 }

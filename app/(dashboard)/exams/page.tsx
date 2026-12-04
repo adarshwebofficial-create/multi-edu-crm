@@ -4,6 +4,9 @@ import { cn, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { useAuth } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/plans";
+import { PlanLockCard } from "@/components/billing/PlanLockCard";
 import {
   PiPlus, PiTrophy, PiArrowLeft, PiPencilSimple,
   PiFloppyDisk, PiTrash, PiX, PiCheck, PiCalendarBlank,
@@ -41,6 +44,7 @@ interface BatchOption {
 }
 
 export default function ExamsPage() {
+  const { user, hydrated } = useAuth();
   const [exams, setExams] = useState<ApiExam[]>([]);
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -187,6 +191,24 @@ export default function ExamsPage() {
     } catch {
       // silent
     }
+  }
+
+  if (
+    hydrated &&
+    !hasPlanFeature(
+      user?.subscriptionPlan,
+      user?.subscriptionStatus,
+      user?.subscriptionExpiresAt,
+      "examsAndResults"
+    )
+  ) {
+    return (
+      <PlanLockCard
+        title="Tests & Results is a Paid Feature"
+        description="Schedule tests, enter student marks, and track batch performance starting from the Starter plan (₹50/month)."
+        requiredPlanLabel="Starter Plan (₹50/mo) & Above"
+      />
+    );
   }
 
   return (

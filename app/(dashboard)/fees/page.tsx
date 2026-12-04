@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { useAuth } from "@/lib/auth";
-import { getPlanConfig } from "@/lib/plans";
+import { getPlanConfig, hasPlanFeature } from "@/lib/plans";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
 import {
   PiCurrencyInr, PiWhatsappLogo, PiCheckCircle, PiWarning,
@@ -52,7 +52,18 @@ const TABS = ["Overview", "Defaulters", "Payment History"];
 export default function FeesPage() {
   const { user } = useAuth();
   const planConfig = getPlanConfig(user?.subscriptionPlan);
-  const canExport = planConfig.features.excelExport || user?.subscriptionStatus === "trial";
+  const canExport = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "excelExport"
+  );
+  const canUseWhatsApp = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "whatsAppAlerts"
+  );
 
   const [fees, setFees] = useState<ApiStudentFee[]>([]);
   const [summary, setSummary] = useState<FeeSummary>({
@@ -216,6 +227,15 @@ export default function FeesPage() {
   }
 
   function openWhatsAppReminder(fee: ApiStudentFee) {
+    if (!canUseWhatsApp) {
+      setUpgradeModal({
+        open: true,
+        title: "WhatsApp Fee Reminder — Growth Feature",
+        message: "1-Click WhatsApp fee reminders Growth plan (₹70/mo) aur usse upar mein available hain. Upgrade karein aur parents ko turant fee reminder bhejein.",
+        recommendedPlan: "growth",
+      });
+      return;
+    }
     const text = encodeURIComponent(
       `Dear Parent of ${fee.studentName} (${fee.admissionNumber}),\n\nThis is a friendly reminder regarding the pending fee of ₹${fee.dueAmount.toLocaleString("en-IN")}. Please clear the due amount at the earliest.\n\nThank you,\nExpecto Academy`
     );

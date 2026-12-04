@@ -4,7 +4,7 @@ import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import { StudentModel, LeadModel, StudentFeeModel } from "@/lib/server/models";
 import { withInstituteScope } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
-import { getPlanConfig } from "@/lib/plans";
+import { getPlanConfig, hasPlanFeature } from "@/lib/plans";
 
 const READ_ROLES = ["institute_owner", "admin", "accountant", "super_admin"];
 
@@ -54,10 +54,14 @@ export async function GET(req: NextRequest) {
       throw ApiError.Forbidden("You do not have permission to export data.");
     }
 
-    // ⚡ Plan-based export gate — only Pro Enterprise (+ active trials) can export
-    const planConfig = getPlanConfig(ctx.institute.subscriptionPlan);
-    const isOnTrial = ctx.institute.subscriptionStatus === "trial";
-    if (!planConfig.features.excelExport && !isOnTrial) {
+    // ⚡ Plan-based export gate — strictly Pro Enterprise (₹100/mo) only
+    const canExport = hasPlanFeature(
+      ctx.institute.subscriptionPlan,
+      ctx.institute.subscriptionStatus,
+      ctx.institute.subscriptionExpiresAt,
+      "excelExport"
+    );
+    if (!canExport) {
       throw ApiError.Forbidden(
         "CSV / Excel export is available on the Pro Enterprise plan (₹100/mo). Upgrade your subscription to unlock full data export.",
         { code: "E_PLAN_LIMIT_REACHED" }

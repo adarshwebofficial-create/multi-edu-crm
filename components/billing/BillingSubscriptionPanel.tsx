@@ -16,6 +16,8 @@ import {
   PiArrowSquareOut,
 } from "react-icons/pi";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { openCashfreePopupCheckout } from "@/lib/cashfree-sdk";
 
 interface PlanConfig {
   id: "starter" | "growth" | "enterprise";
@@ -101,6 +103,12 @@ export function BillingSubscriptionPanel() {
   // Copy feedback
   const [copiedUpi, setCopiedUpi] = useState(false);
 
+  // Cashfree Checkout state
+  const { refresh } = useAuth();
+  const [payingCashfree, setPayingCashfree] = useState(false);
+  const [cashfreeStatusMsg, setCashfreeStatusMsg] = useState<string | null>(null);
+  const [cashfreeErrorMsg, setCashfreeErrorMsg] = useState<string | null>(null);
+
   const fetchSubscription = useCallback(async () => {
     try {
       const res = await fetch("/api/subscription", { credentials: "include" });
@@ -115,9 +123,40 @@ export function BillingSubscriptionPanel() {
     }
   }, []);
 
+  const verifyCashfreeOrder = useCallback(async (orderId: string) => {
+    try {
+      setPayingCashfree(true);
+      setCashfreeErrorMsg(null);
+      const res = await fetch("/api/subscription/cashfree/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ orderId }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success && json.data?.paid) {
+        setCashfreeStatusMsg("Payment verified! Your plan is now active.");
+        await Promise.all([fetchSubscription(), refresh()]);
+      } else {
+        setCashfreeErrorMsg(json?.data?.message || json?.error?.message || "Payment was not completed.");
+      }
+    } catch {
+      setCashfreeErrorMsg("Could not verify payment status. Please try again.");
+    } finally {
+      setPayingCashfree(false);
+    }
+  }, [fetchSubscription, refresh]);
+
   useEffect(() => {
     fetchSubscription();
-  }, [fetchSubscription]);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const cfOrderId = params.get("cf_order_id");
+      if (cfOrderId) {
+        void verifyCashfreeOrder(cfOrderId);
+      }
+    }
+  }, [fetchSubscription, verifyCashfreeOrder]);
 
   // Current active pricing calculation
   const planInfo = PLANS.find((p) => p.id === selectedPlan) || PLANS[1];
@@ -195,6 +234,48 @@ export function BillingSubscriptionPanel() {
     navigator.clipboard.writeText(upiId);
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 2000);
+  }
+
+  async function handlePayWithCashfree() {
+    setPayingCashfree(true);
+    setCashfreeErrorMsg(null);
+    setCashfreeStatusMsg(null);
+    try {
+      const res = await fetch("/api/subscription/cashfree/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          planId: selectedPlan,
+          billingCycle,
+          discountCode: discountResult ? discountResult.code : undefined,
+          source: "settings",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data?.paymentSessionId) {
+        setCashfreeErrorMsg(json?.error?.message || "Could not initiate Cashfree payment.");
+        setPayingCashfree(false);
+        return;
+      }
+
+      const { orderId, paymentSessionId, environment } = json.data;
+      const result = await openCashfreePopupCheckout({
+        paymentSessionId,
+        mode: environment === "production" ? "production" : "sandbox",
+      });
+
+      if (result?.error) {
+        setCashfreeErrorMsg(result.error.message || "Payment cancelled or failed.");
+        setPayingCashfree(false);
+        return;
+      }
+
+      await verifyCashfreeOrder(orderId);
+    } catch (err: any) {
+      setCashfreeErrorMsg(err?.message || "Failed to launch Cashfree checkout.");
+      setPayingCashfree(false);
+    }
   }
 
   // Submit UTR Payment Proof
@@ -470,17 +551,49 @@ export function BillingSubscriptionPanel() {
             </div>
           </div>
 
-          {/* Mobile Direct UPI Intent Button */}
-          <div className="pt-2">
+          {/* Cashfree Instant Checkout + Mobile Direct UPI Intent Button */}
+          <div className="pt-2 space-y-2.5">
+            {subData?.cashfreeEnabled && (
+              <>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={handlePayWithCashfree}
+                  disabled={payingCashfree}
+                  icon={payingCashfree ? <PiSpinner size={15} className="animate-spin" /> : <PiShieldCheck size={16} />}
+                  className="w-full"
+                >
+                  {payingCashfree
+                    ? "Processing Cashfree Payment…"
+                    : `Pay ₹${finalPayable.toLocaleString("en-IN")} Instantly (Cashfree)`}
+                </Button>
+                {cashfreeStatusMsg && (
+                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-1.5">
+                    <PiCheckCircle size={15} className="text-emerald-600 flex-shrink-0" />
+                    <span>{cashfreeStatusMsg}</span>
+                  </div>
+                )}
+                {cashfreeErrorMsg && (
+                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-1.5">
+                    <PiXCircle size={15} className="text-red-600 flex-shrink-0" />
+                    <span>{cashfreeErrorMsg}</span>
+                  </div>
+                )}
+              </>
+            )}
+
             <a
               href={upiIntentUrl}
-              className="w-full h-10 px-4 rounded bg-blue-700 hover:bg-blue-800 text-white font-heading font-600 text-xs flex items-center justify-center gap-2 shadow-xs transition-colors"
+              className="w-full h-10 px-4 rounded-xl bg-black/[0.045] hover:bg-black/[0.08] text-[var(--color-ink)] font-heading font-600 text-xs flex items-center justify-center gap-2 transition-colors"
             >
               <PiDeviceMobile size={16} />
-              <span>Pay ₹{finalPayable.toLocaleString("en-IN")} via UPI App (GPay / PhonePe / Paytm)</span>
+              <span>Pay ₹{finalPayable.toLocaleString("en-IN")} via UPI App (Manual UTR)</span>
             </a>
-            <p className="text-[11px] text-slate-400 mt-1.5 text-center">
-              Tap above if on mobile to launch your UPI app with pre-filled amount.
+            <p className="text-[11px] text-slate-400 text-center">
+              {subData?.cashfreeEnabled
+                ? "Use Cashfree above for instant 2-second activation without entering UTR."
+                : "Tap above if on mobile to launch your UPI app with pre-filled amount."}
             </p>
           </div>
         </div>

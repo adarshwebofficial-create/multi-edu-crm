@@ -142,7 +142,7 @@ export async function createBatch(
   const instituteId = resolveInstituteId(ctx);
   const userId = resolveUserId(ctx);
 
-  const planConfig = getPlanConfig(ctx.institute.subscriptionPlan);
+  const planConfig = getPlanConfig(ctx.institute.subscriptionPlan, ctx.institute.subscriptionStatus);
   const currentBatchCount = await BatchModel.countDocuments({
     instituteId,
     status: { $ne: "archived" },

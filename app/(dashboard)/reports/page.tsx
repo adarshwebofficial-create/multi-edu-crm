@@ -2,6 +2,9 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { cn, getAvatarUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/plans";
+import { PlanLockCard } from "@/components/billing/PlanLockCard";
 import {
   revenueChartData, studentFees, feeDefaulters, students,
   batches, faculty, leads, examResults, exams,
@@ -403,6 +406,7 @@ function FeeCollectionReport({ data }: { data?: ReportData }) {
 // ─── Main page ───────────────────────────────────────────────────────────────
 
 export default function ReportsPage() {
+  const { user, hydrated } = useAuth();
   const [activeReport, setActiveReport] = useState<ReportId | null>(null);
   const [reportData, setReportData] = useState<ReportData>(null);
   const [loadingData, setLoadingData] = useState(false);
@@ -458,6 +462,24 @@ export default function ReportsPage() {
     dropout:        <DropoutReport data={reportData} />,
     fee_collection: <FeeCollectionReport data={reportData} />,
   };
+
+  if (
+    hydrated &&
+    !hasPlanFeature(
+      user?.subscriptionPlan,
+      user?.subscriptionStatus,
+      user?.subscriptionExpiresAt,
+      "reports"
+    )
+  ) {
+    return (
+      <PlanLockCard
+        title="Reports & Analytics — Growth Feature"
+        description="Unlock revenue breakdowns, attendance compliance, lead conversion ROI, and fee collection reports on the Growth plan (₹70/month) and above."
+        requiredPlanLabel="Growth Plan (₹70/mo) & Above"
+      />
+    );
+  }
 
   if (activeReport && current) {
     return (

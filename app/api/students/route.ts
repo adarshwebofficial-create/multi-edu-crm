@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
 
       // ⚡ Subscription Plan Quota check
       await ensureMongoConnected();
-      const planConfig = getPlanConfig(ctx.institute.subscriptionPlan);
+      const planConfig = getPlanConfig(ctx.institute.subscriptionPlan, ctx.institute.subscriptionStatus);
       const currentCount = await StudentModel.countDocuments(
         withInstituteScope(ctx, { status: { $ne: "dropped_out" } })
       ).exec();

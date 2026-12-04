@@ -4,6 +4,7 @@ import { withApiHandler, ApiError } from "@/lib/server/errors";
 import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import { ensureMongoConnected } from "@/lib/server/db";
 import { StudentModel, InstituteModel, BatchModel } from "@/lib/server/models";
+import { hasPlanFeature } from "@/lib/plans";
 
 export async function GET(
   req: NextRequest,
@@ -11,6 +12,19 @@ export async function GET(
 ) {
   return withApiHandler(async () => {
     const ctx = await requireAuthWithOnboarding();
+    if (
+      !hasPlanFeature(
+        ctx.institute.subscriptionPlan,
+        ctx.institute.subscriptionStatus,
+        ctx.institute.subscriptionExpiresAt,
+        "idCardGenerator"
+      )
+    ) {
+      throw ApiError.Forbidden(
+        "Student ID Card Generator is available on the Pro Enterprise plan (₹100/mo). Please upgrade to unlock ID cards.",
+        { code: "E_PLAN_LIMIT_REACHED" }
+      );
+    }
     await ensureMongoConnected();
     const { id } = await params;
 

@@ -9,6 +9,7 @@ import {
 } from "react-icons/pi";
 import { branches } from "@/lib/data/mock";
 import { useAuth } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/plans";
 
 interface NotificationItem {
   id: string;
@@ -139,7 +140,13 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
               "shadow-[0_1px_2px_rgba(0,0,0,0.03)] select-none"
             )}
           >
-            {user?.instituteLogo ? (
+            {user?.instituteLogo &&
+            hasPlanFeature(
+              user?.subscriptionPlan,
+              user?.subscriptionStatus,
+              user?.subscriptionExpiresAt,
+              "customLogoOnReceipts"
+            ) ? (
               <img
                 src={user.instituteLogo}
                 alt={user.instituteName || "Institute Logo"}

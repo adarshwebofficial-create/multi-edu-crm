@@ -17,7 +17,7 @@ interface UpgradePlanModalProps {
   onClose: () => void;
   title?: string;
   message?: string;
-  recommendedPlan?: "growth" | "enterprise";
+  recommendedPlan?: "starter" | "growth" | "enterprise";
   featureName?: string;
 }
 
@@ -33,30 +33,34 @@ export function UpgradePlanModal({
 
   if (!isOpen) return null;
 
-  const isPro = recommendedPlan === "enterprise";
-  const planName = isPro ? "Pro Enterprise (₹100/mo)" : "Growth (₹70/mo)";
+  const planName =
+    recommendedPlan === "enterprise"
+      ? "Pro Enterprise (₹100/mo)"
+      : recommendedPlan === "starter"
+      ? "Starter (₹50/mo)"
+      : "Growth (₹70/mo)";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-[#0F172A]/50 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-black/30 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
       {/* Modal Dialog */}
-      <div className="relative z-10 w-full max-w-md bg-white border border-[#CBD5E1] rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative z-10 w-full max-w-md backdrop-blur-2xl saturate-[180%] bg-white/95 border border-black/[0.08] rounded-[22px] shadow-[var(--shadow-modal)] overflow-hidden animate-slide-up">
         {/* Header */}
-        <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] p-5 flex items-start justify-between">
+        <div className="bg-black/[0.025] border-b border-black/[0.06] p-5 flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#1E40AF] flex-shrink-0">
+            <div className="w-10 h-10 rounded-[12px] bg-[#007AFF]/12 flex items-center justify-center text-[#007AFF] flex-shrink-0">
               <PiLockKey size={20} />
             </div>
             <div>
-              <p className="text-[11px] font-heading font-700 tracking-wider text-[#1E40AF] uppercase">
+              <p className="text-[11px] font-heading font-700 tracking-wider text-[#007AFF] uppercase">
                 Plan Upgrade Required
               </p>
-              <h3 className="font-heading font-800 text-base text-[#0F172A] leading-tight">
+              <h3 className="font-heading font-700 text-base text-[var(--color-ink)] leading-tight">
                 {title}
               </h3>
             </div>
@@ -85,9 +89,11 @@ export function UpgradePlanModal({
               </span>
             </div>
             <p className="text-[11px] text-[#64748B]">
-              {isPro
+              {recommendedPlan === "enterprise"
                 ? "Includes Unlimited Students, QR Code ID Cards, Custom Logo Branding, and Full Excel Export."
-                : "Includes up to 250 Students, 5 Staff Logins, 10 Batches, and 1-Click WhatsApp Parent Alerts."}
+                : recommendedPlan === "starter"
+                ? "Includes up to 60 Students, 3 Batches, Tests & Results, Study Materials (150 MB), and Announcements."
+                : "Includes up to 250 Students, 5 Staff Logins, 10 Batches, Reports, and 1-Click WhatsApp Parent Alerts."}
             </p>
           </div>
         </div>

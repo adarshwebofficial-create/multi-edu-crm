@@ -14,7 +14,7 @@ import {
   PiKey, PiEye, PiEyeSlash, PiFileText, PiCheckCircle, PiXCircle, PiDownloadSimple, PiLockKey,
 } from "react-icons/pi";
 import { useAuth } from "@/lib/auth";
-import { getPlanConfig } from "@/lib/plans";
+import { getPlanConfig, hasPlanFeature } from "@/lib/plans";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
 
 // ── Types (aligned with PublicStudent API DTO) ─────────────────────────────────
@@ -198,8 +198,24 @@ export default function StudentsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const planConfig = getPlanConfig(user?.subscriptionPlan);
-  const canUseWhatsApp = planConfig.features.whatsAppAlerts || user?.subscriptionStatus === "trial";
-  const canExport = planConfig.features.excelExport || user?.subscriptionStatus === "trial";
+  const canUseWhatsApp = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "whatsAppAlerts"
+  );
+  const canExport = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "excelExport"
+  );
+  const canUseIdCards = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "idCardGenerator"
+  );
 
   const [students, setStudents] = useState<ApiStudent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -559,9 +575,20 @@ export default function StudentsPage() {
           <Button
             variant="ghost"
             size="sm"
-            icon={<PiIdentificationCard size={15} />}
-            onClick={() => router.push("/students/id-cards")}
-            className="text-xs font-heading font-600 border-[#CBD5E1] bg-white hover:border-[#1E40AF]"
+            icon={canUseIdCards ? <PiIdentificationCard size={15} /> : <PiLockKey size={14} />}
+            onClick={() => {
+              if (!canUseIdCards) {
+                setUpgradeModal({
+                  open: true,
+                  title: "Student ID Card Generator — Pro Feature",
+                  message: "QR-coded Student ID Card Generator sirf Pro Enterprise plan (₹100/mo) mein available hai. Upgrade karein aur bulk ID cards print karein.",
+                  recommendedPlan: "enterprise",
+                });
+                return;
+              }
+              router.push("/students/id-cards");
+            }}
+            className="text-xs font-heading font-600"
           >
             <span className="hidden sm:inline">Print ID Cards</span>
             <span className="sm:hidden">ID Cards</span>

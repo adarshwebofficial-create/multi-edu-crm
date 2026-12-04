@@ -68,7 +68,7 @@ export async function createFaculty(
 
   const instituteId = resolveInstituteId(ctx);
 
-  const planConfig = getPlanConfig(ctx.institute.subscriptionPlan);
+  const planConfig = getPlanConfig(ctx.institute.subscriptionPlan, ctx.institute.subscriptionStatus);
   const activeStaffCount = await MembershipModel.countDocuments({
     instituteId,
     status: "active",

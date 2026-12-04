@@ -3,6 +3,9 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { useAuth } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/plans";
+import { PlanLockCard } from "@/components/billing/PlanLockCard";
 import {
   PiPlus, PiBook, PiFilePdf, PiFilePpt, PiImage, PiVideo, PiNotepad,
   PiTrash, PiEye, PiDownloadSimple, PiLink, PiSpinner, PiX,
@@ -59,6 +62,7 @@ function getYoutubeId(url: string): string | null {
 }
 
 export default function MaterialsPage() {
+  const { user, hydrated } = useAuth();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -143,6 +147,24 @@ export default function MaterialsPage() {
     if (!confirm("Delete this material? Students will no longer see it.")) return;
     const res = await fetch(`/api/materials/${id}`, { method: "DELETE", credentials: "include" });
     if (res.ok) setMaterials((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  if (
+    hydrated &&
+    !hasPlanFeature(
+      user?.subscriptionPlan,
+      user?.subscriptionStatus,
+      user?.subscriptionExpiresAt,
+      "studyMaterials"
+    )
+  ) {
+    return (
+      <PlanLockCard
+        title="Study Materials is a Paid Feature"
+        description="Upload PDFs, PPTs, notes, and YouTube lectures for your students starting from the Starter plan (₹50/month)."
+        requiredPlanLabel="Starter Plan (₹50/mo) & Above"
+      />
+    );
   }
 
   return (

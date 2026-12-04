@@ -8,6 +8,7 @@ import {
 } from "@/lib/server/models";
 import { withInstituteScope } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
+import { hasPlanFeature } from "@/lib/plans";
 
 const READ_ROLES = ["institute_owner", "admin", "accountant", "super_admin"];
 
@@ -16,6 +17,19 @@ export async function GET(req: NextRequest) {
     const ctx = await requireAuthWithOnboarding();
     if (!READ_ROLES.includes(ctx.role)) {
       throw ApiError.Forbidden("You do not have permission to view reports.");
+    }
+    if (
+      !hasPlanFeature(
+        ctx.institute.subscriptionPlan,
+        ctx.institute.subscriptionStatus,
+        ctx.institute.subscriptionExpiresAt,
+        "reports"
+      )
+    ) {
+      throw ApiError.Forbidden(
+        "Reports & Analytics are unlocked on the Growth plan (₹70/mo) and above. Upgrade your plan to view detailed reports.",
+        { code: "E_PLAN_LIMIT_REACHED" }
+      );
     }
 
     await ensureMongoConnected();

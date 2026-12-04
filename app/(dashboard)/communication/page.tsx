@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { communicationTemplates } from "@/lib/data/mock";
 import { useAuth } from "@/lib/auth";
-import { getPlanConfig } from "@/lib/plans";
+import { hasPlanFeature } from "@/lib/plans";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
 import {
   PiWhatsappLogo, PiPaperPlaneTilt, PiPlus, PiGear,
@@ -26,9 +26,18 @@ export default function CommunicationPage() {
   const [selectedTemplate, setSelectedTemplate] = useState(communicationTemplates[0]);
 
   const { user } = useAuth();
-  const planConfig = getPlanConfig(user?.subscriptionPlan);
-  const canUseWhatsApp = planConfig.features.whatsAppAlerts || user?.subscriptionStatus === "trial";
-  const canUseBroadcast = planConfig.features.whatsAppQueue || user?.subscriptionStatus === "trial";
+  const canUseWhatsApp = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "whatsAppAlerts"
+  );
+  const canUseBroadcast = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "whatsAppQueue"
+  );
 
   const [upgradeModal, setUpgradeModal] = useState<{
     open: boolean;

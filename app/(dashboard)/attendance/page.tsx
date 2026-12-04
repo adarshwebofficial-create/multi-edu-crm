@@ -4,7 +4,7 @@ import { cn, getAvatarUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { useAuth } from "@/lib/auth";
-import { getPlanConfig } from "@/lib/plans";
+import { getPlanConfig, hasPlanFeature } from "@/lib/plans";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
 import {
   PiCheckCircle, PiXCircle, PiClock, PiFloppyDisk,
@@ -51,7 +51,12 @@ const STATUS_CONFIG = {
 export default function AttendancePage() {
   const { user } = useAuth();
   const planConfig = getPlanConfig(user?.subscriptionPlan);
-  const canExport = planConfig.features.excelExport || user?.subscriptionStatus === "trial";
+  const canExport = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "excelExport"
+  );
 
   const [upgradeModal, setUpgradeModal] = useState<{
     open: boolean;

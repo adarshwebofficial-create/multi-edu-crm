@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
-import { getPlanConfig } from "@/lib/plans";
+import { hasPlanFeature } from "@/lib/plans";
 import {
   PiPrinter,
   PiQrCode,
@@ -44,10 +44,14 @@ export default function StudentIdCardsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Plan gating
+  // Plan gating — strictly Pro Enterprise (₹100/mo) only
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
-  const plan = getPlanConfig(user?.subscriptionPlan);
-  const isProOrTrial = user?.subscriptionPlan === "enterprise" || user?.subscriptionStatus === "trial";
+  const canUseIdCards = hasPlanFeature(
+    user?.subscriptionPlan,
+    user?.subscriptionStatus,
+    user?.subscriptionExpiresAt,
+    "idCardGenerator"
+  );
 
   useEffect(() => {
     async function loadData() {
@@ -118,7 +122,7 @@ export default function StudentIdCardsPage() {
   }
 
   function handlePrint() {
-    if (!isProOrTrial) {
+    if (!canUseIdCards) {
       setUpgradeModalOpen(true);
       return;
     }
@@ -149,7 +153,7 @@ export default function StudentIdCardsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {!isProOrTrial && (
+            {!canUseIdCards && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-heading font-700">
                 <PiLockKey size={14} />
                 <span>Pro Plan Feature</span>
