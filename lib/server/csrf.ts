@@ -28,13 +28,13 @@ export function validateOrigin(req: NextRequest): void {
     return;
   }
 
-  // Get expected origin from environment or construct from host
-  const expectedOrigin = getExpectedOrigin(req);
-  
+  // Collect valid origins for this deployment (actual host + configured app/Vercel URLs)
+  const allowedOrigins = getAllowedOrigins(req);
+
   // Check Origin header (preferred - set by browsers on all cross-origin requests)
   const origin = req.headers.get("origin");
   if (origin) {
-    if (!isSameOrigin(origin, expectedOrigin)) {
+    if (!allowedOrigins.some((allowed) => isSameOrigin(origin, allowed))) {
       throw ApiError.Forbidden(
         "Request origin does not match application origin.",
         { code: "E_CSRF_ORIGIN_MISMATCH" }
@@ -48,7 +48,7 @@ export function validateOrigin(req: NextRequest): void {
   if (referer) {
     try {
       const refererOrigin = new URL(referer).origin;
-      if (!isSameOrigin(refererOrigin, expectedOrigin)) {
+      if (!allowedOrigins.some((allowed) => isSameOrigin(refererOrigin, allowed))) {
         throw ApiError.Forbidden(
           "Request referer does not match application origin.",
           { code: "E_CSRF_REFERER_MISMATCH" }
@@ -77,28 +77,44 @@ export function validateOrigin(req: NextRequest): void {
 }
 
 /**
- * Get the expected origin for this application.
+ * Collect allowed same-application origins from request host headers and env URLs.
  */
-function getExpectedOrigin(req: NextRequest): string {
-  // Use NEXT_PUBLIC_APP_URL if set
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (appUrl) {
+function getAllowedOrigins(req: NextRequest): string[] {
+  const origins: string[] = [];
+
+  const forwardedHost = req.headers.get("x-forwarded-host");
+  const host = forwardedHost || req.headers.get("host");
+  if (host) {
+    const cleanHost = host.split(",")[0].trim();
+    const protoHeader = req.headers.get("x-forwarded-proto");
+    const proto = protoHeader
+      ? protoHeader.split(",")[0].trim()
+      : cleanHost.startsWith("localhost") || cleanHost.startsWith("127.0.0.1")
+      ? "http"
+      : "https";
+    origins.push(`${proto}://${cleanHost}`);
+  }
+
+  for (const raw of [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined,
+  ]) {
+    if (!raw) continue;
     try {
-      return new URL(appUrl).origin;
+      origins.push(new URL(raw).origin);
     } catch {
-      // Invalid APP_URL, fall through to host-based detection
+      // ignore invalid URL
     }
   }
 
-  // Construct from host header
-  const host = req.headers.get("host");
-  if (!host) {
+  if (origins.length === 0) {
     throw new Error("Cannot determine expected origin: missing host header and NEXT_PUBLIC_APP_URL");
   }
 
-  // Determine protocol
-  const proto = req.headers.get("x-forwarded-proto") || "https";
-  return `${proto}://${host}`;
+  return origins;
 }
 
 /**
