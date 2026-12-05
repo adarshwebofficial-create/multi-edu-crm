@@ -1,11 +1,11 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth, landingRouteFor } from "@/lib/auth";
-import { PiEye, PiEyeSlash, PiArrowRight } from "react-icons/pi";
+import { PiEye, PiEyeSlash, PiArrowRight, PiEnvelopeSimple, PiArrowLeft } from "react-icons/pi";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { LoginArtShowcase } from "@/components/ui/hand-drawn/LoginArtShowcase";
 
@@ -16,7 +16,17 @@ export default function LoginPage() {
   const [loading, setLoading]   = useState(false);
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
+  const [otpStep, setOtpStep]   = useState(false);
+  const [otp, setOtp]           = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
   const [error, setError]       = useState("");
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -24,8 +34,11 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const result = await login(email.trim(), password);
-      if (result.success) {
+      const result = await login(email.trim(), password, otpStep ? otp.trim() : undefined);
+      if (result.requiresOtp) {
+        setOtpStep(true);
+        setCooldown(result.cooldownSeconds ?? 60);
+      } else if (result.success) {
         // Forced funnel lives in landingRouteFor: /onboarding -> /subscribe -> /dashboard
         router.push(result.user ? landingRouteFor(result.user) : "/dashboard");
         router.refresh();
@@ -39,45 +52,117 @@ export default function LoginPage() {
     }
   }
 
+  async function handleResendOtp() {
+    if (cooldown > 0 || resending) return;
+    setResending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password, purpose: "login" }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setCooldown(json.data?.cooldownSeconds ?? 60);
+      } else {
+        const retry = json?.error?.details?.retryAfter;
+        if (typeof retry === "number") setCooldown(retry);
+        setError(json?.error?.message || "Could not resend OTP.");
+      }
+    } catch {
+      setError("Could not resend OTP. Please try again.");
+    } finally {
+      setResending(false);
+    }
+  }
+
   /* ── Shared form JSX ─────────────────────────────── */
   const formContent = (
     <form onSubmit={handleLogin} className="space-y-4">
-      <Input
-        label="Email"
-        type="email"
-        placeholder="you@yourinstitute.in"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        required
-      />
-
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <label className="font-heading text-[12px] font-600 uppercase tracking-widest text-[var(--color-ink-secondary)]">
-            Password
-          </label>
-          <button type="button" onClick={() => router.push("/forgot-password")} className="text-[13px] text-[#007AFF] hover:underline font-heading font-600">
-            Forgot password?
-          </button>
-        </div>
-        <div className="relative">
-          <input
-            type={showPass ? "text" : "password"}
-            placeholder="Enter your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+      {!otpStep ? (
+        <>
+          <Input
+            label="Email"
+            type="email"
+            placeholder="you@yourinstitute.in"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
-            className="w-full h-11 px-4 pr-11 text-[15px] bg-white border border-[var(--color-hairline)] rounded-[10px] text-[var(--color-ink)] focus:outline-none focus:border-[#007AFF] focus:shadow-[0_0_0_4px_rgba(0,122,255,0.1)] transition-all"
           />
-          <button
-            type="button"
-            onClick={() => setShowPass(!showPass)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors w-[20px] h-[20px] flex items-center justify-center"
-          >
-            {showPass ? <PiEyeSlash size={20} /> : <PiEye size={20} />}
-          </button>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <label className="font-heading text-[12px] font-600 uppercase tracking-widest text-[var(--color-ink-secondary)]">
+                Password
+              </label>
+              <button type="button" onClick={() => router.push("/forgot-password")} className="text-[13px] text-[#007AFF] hover:underline font-heading font-600">
+                Forgot password?
+              </button>
+            </div>
+            <div className="relative">
+              <input
+                type={showPass ? "text" : "password"}
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full h-11 px-4 pr-11 text-[15px] bg-white border border-[var(--color-hairline)] rounded-[10px] text-[var(--color-ink)] focus:outline-none focus:border-[#007AFF] focus:shadow-[0_0_0_4px_rgba(0,122,255,0.1)] transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass(!showPass)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors w-[20px] h-[20px] flex items-center justify-center"
+              >
+                {showPass ? <PiEyeSlash size={20} /> : <PiEye size={20} />}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-[#007AFF]/[0.06] border border-[#007AFF]/20 flex items-start gap-3">
+            <PiEnvelopeSimple size={20} className="text-[#007AFF] flex-shrink-0 mt-0.5" />
+            <div className="text-xs text-[var(--color-ink-secondary)]">
+              <p className="font-heading font-600 text-[var(--color-ink)]">Verification Code Sent</p>
+              <p className="mt-0.5">We sent a 6-digit login OTP to <strong>{email}</strong>.</p>
+            </div>
+          </div>
+
+          <Input
+            label="6-Digit Email OTP"
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="Enter 6-digit OTP"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            className="font-mono text-center tracking-[0.35em] text-lg"
+            required
+          />
+
+          <div className="flex items-center justify-between text-xs">
+            <button
+              type="button"
+              onClick={() => { setOtpStep(false); setOtp(""); setError(""); }}
+              className="inline-flex items-center gap-1 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] font-heading font-500"
+            >
+              <PiArrowLeft size={13} /> Change email
+            </button>
+            <button
+              type="button"
+              onClick={handleResendOtp}
+              disabled={cooldown > 0 || resending}
+              className={cn(
+                "font-heading font-600",
+                cooldown > 0 || resending ? "text-[var(--color-ink-muted)] cursor-not-allowed" : "text-[#007AFF] hover:underline cursor-pointer"
+              )}
+            >
+              {resending ? "Sending…" : cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {error && (
         <div className="flex items-start gap-2 text-[13px] text-[var(--color-danger)] bg-[var(--color-danger-light)] border border-[rgba(220,38,38,0.2)] px-4 py-3 rounded-[var(--radius-md)]">
@@ -91,10 +176,13 @@ export default function LoginPage() {
         size="lg"
         className="w-full !h-12 !text-[15px] !font-700"
         loading={loading}
+        disabled={otpStep && otp.length !== 6}
         icon={<PiArrowRight size={18} />}
         iconPosition="right"
       >
-        {loading ? "Signing in…" : "Sign In"}
+        {loading
+          ? otpStep ? "Verifying OTP…" : "Sending OTP…"
+          : otpStep ? "Verify & Sign In" : "Continue"}
       </Button>
     </form>
   );

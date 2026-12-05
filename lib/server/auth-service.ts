@@ -13,6 +13,8 @@ import { checkPasswordStrength, hashPassword, verifyPassword } from "./password"
 import { createSession, setSessionCookie } from "./session";
 import { SessionInfo, toPublicInstitute, toPublicUser } from "./auth";
 import { MEMBERSHIP_ROLE_LABELS } from "./roles";
+import { issueEmailOtp, verifyAndConsumeEmailOtp } from "./otp";
+import { isEmailConfigured } from "./email";
 
 export function normalizeEmail(input: string): string {
   return input.trim().toLowerCase();
@@ -84,6 +86,15 @@ export async function signupInstituteOwner(
       "An account with that email already exists. Please sign in instead.",
       { code: "E_EMAIL_TAKEN", details: { email: normalizedEmail } }
     );
+  }
+
+  // Verify the 6-digit signup email OTP before creating the account
+  if (isEmailConfigured()) {
+    await verifyAndConsumeEmailOtp({
+      email: normalizedEmail,
+      purpose: "signup",
+      otp: input.otp,
+    });
   }
 
   const slug = await generateUniqueSlug(input.instituteName);
@@ -203,7 +214,15 @@ export async function signupInstituteOwner(
 
 const GENERIC_LOGIN_ERROR = "Invalid email or password.";
 
-export async function loginWithPassword(input: LoginInput): Promise<SessionInfo> {
+export type LoginOtpChallenge = {
+  requiresOtp: true;
+  cooldownSeconds: number;
+  message: string;
+};
+
+export async function loginWithPassword(
+  input: LoginInput
+): Promise<SessionInfo | LoginOtpChallenge> {
   await ensureMongoConnected();
   const normalizedEmail = normalizeEmail(input.email);
 
@@ -249,6 +268,28 @@ export async function loginWithPassword(input: LoginInput): Promise<SessionInfo>
     }
     throw ApiError.Forbidden("Your account is not active.", {
       code: "E_ACCOUNT_INACTIVE",
+    });
+  }
+
+  // Email OTP verification on every login (with 60s resend cooldown)
+  if (isEmailConfigured()) {
+    if (!input.otp || !input.otp.trim()) {
+      const meta = await issueEmailOtp({
+        email: normalizedEmail,
+        purpose: "login",
+        name: user.name,
+      });
+      return {
+        requiresOtp: true,
+        cooldownSeconds: meta.cooldownSeconds,
+        message: "A 6-digit login OTP has been sent to your email.",
+      };
+    }
+
+    await verifyAndConsumeEmailOtp({
+      email: normalizedEmail,
+      purpose: "login",
+      otp: input.otp,
     });
   }
 

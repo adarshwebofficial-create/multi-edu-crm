@@ -57,8 +57,16 @@ interface AuthContextType {
   hydrated: boolean;
   login: (
     email: string,
-    password: string
-  ) => Promise<{ success: boolean; error?: string; role?: string; user?: AuthUser }>;
+    password: string,
+    otp?: string
+  ) => Promise<{
+    success: boolean;
+    requiresOtp?: boolean;
+    cooldownSeconds?: number;
+    error?: string;
+    role?: string;
+    user?: AuthUser;
+  }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   signup: (data: {
@@ -67,6 +75,7 @@ interface AuthContextType {
     password: string;
     confirmPassword: string;
     instituteName: string;
+    otp: string;
   }) => Promise<{ success: boolean; error?: string; user?: AuthUser }>;
 }
 
@@ -192,17 +201,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, otp?: string) => {
     try {
       setLoading(true);
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(otp ? { otp } : {}) }),
       });
       const json = await res.json();
       if (res.ok && json.success && json.data) {
+        if (json.data.requiresOtp) {
+          return {
+            success: false,
+            requiresOtp: true,
+            cooldownSeconds: json.data.cooldownSeconds ?? 60,
+          };
+        }
         const sess = json.data as SessionPayload;
         const nextUser = mapSessionToAuthUser(sess);
         setUser(nextUser);
@@ -240,6 +256,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password: string;
       confirmPassword: string;
       instituteName: string;
+      otp: string;
     }) => {
       try {
         setLoading(true);

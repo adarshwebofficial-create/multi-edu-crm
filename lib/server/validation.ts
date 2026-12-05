@@ -40,6 +40,10 @@ export const instituteSignupInputSchema = z
     password: passwordSchema,
     confirmPassword: passwordSchema,
     instituteName: instituteNameSchema,
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, { message: "Enter the 6-digit OTP sent to your email." }),
   })
   .superRefine((data, ctx) => {
     if (data.password !== data.confirmPassword) {
@@ -56,6 +60,7 @@ export type InstituteSignupInput = z.infer<typeof instituteSignupInputSchema>;
 export const loginInputSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, { message: "Password is required" }),
+  otp: z.string().trim().optional(),
 });
 
 export type LoginInput = z.infer<typeof loginInputSchema>;

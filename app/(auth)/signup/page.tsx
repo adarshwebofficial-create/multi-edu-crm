@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import {
   PiArrowRight,
   PiCheckCircle,
   PiShieldCheck,
+  PiEnvelopeSimple,
+  PiArrowLeft,
 } from "react-icons/pi";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 
@@ -26,8 +28,18 @@ export default function SignupPage() {
   const [instituteName, setInstituteName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   function validateForm(): boolean {
     const e: Record<string, string> = {};
@@ -48,10 +60,54 @@ export default function SignupPage() {
     return Object.keys(e).length === 0;
   }
 
+  async function requestSignupOtp() {
+    setFormError("");
+    const res = await fetch("/api/auth/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: email.trim(),
+        name: name.trim(),
+        purpose: "signup",
+      }),
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+      setOtpStep(true);
+      setCooldown(json.data?.cooldownSeconds ?? 60);
+      return true;
+    }
+    const retry = json?.error?.details?.retryAfter;
+    if (typeof retry === "number") {
+      setOtpStep(true);
+      setCooldown(retry);
+    }
+    setFormError(json?.error?.message || "Could not send verification OTP.");
+    return false;
+  }
+
   async function handleSubmit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     setFormError("");
-    if (!validateForm()) return;
+
+    if (!otpStep) {
+      if (!validateForm()) return;
+      setLoading(true);
+      try {
+        await requestSignupOtp();
+      } catch {
+        setFormError("Network error while sending OTP. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (otp.trim().length !== 6) {
+      setFormError("Please enter the 6-digit OTP sent to your email.");
+      return;
+    }
+
     setLoading(true);
     const result = await signup({
       name: name.trim(),
@@ -59,16 +115,26 @@ export default function SignupPage() {
       instituteName: instituteName.trim(),
       password,
       confirmPassword,
+      otp: otp.trim(),
     });
     if (result.success) {
-      // New institutes always land on /onboarding (onboardingCompleted === false).
-      // Going straight there avoids the bounce off /dashboard that the layout
-      // gate used to perform, and keeps the funnel readable.
       router.push("/onboarding");
       router.refresh();
     } else {
       setFormError(result.error ?? "Could not create account.");
       setLoading(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    if (cooldown > 0 || resending) return;
+    setResending(true);
+    try {
+      await requestSignupOtp();
+    } catch {
+      setFormError("Could not resend OTP.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -130,9 +196,11 @@ export default function SignupPage() {
 
           <div className="bg-white/95 backdrop-blur-md rounded-[20px] border border-[#E5E9F5] shadow-[0_8px_40px_rgba(30,64,175,0.10)] px-7 lg:px-10 py-8">
             <form onSubmit={handleSubmit} className="space-y-4">
-              <Input
-                label="Your Full Name"
-                placeholder="e.g. Rajeev Sharma"
+              {!otpStep ? (
+                <>
+                  <Input
+                    label="Your Full Name"
+                    placeholder="e.g. Rajeev Sharma"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -225,6 +293,51 @@ export default function SignupPage() {
                   </p>
                 )}
               </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-[#007AFF]/[0.06] border border-[#007AFF]/20 flex items-start gap-3">
+                    <PiEnvelopeSimple size={20} className="text-[#007AFF] flex-shrink-0 mt-0.5" />
+                    <div className="text-xs text-[var(--color-ink-secondary)]">
+                      <p className="font-heading font-600 text-[var(--color-ink)]">Verify Your Email</p>
+                      <p className="mt-0.5">We sent a 6-digit OTP to <strong>{email}</strong>.</p>
+                    </div>
+                  </div>
+
+                  <Input
+                    label="6-Digit Verification OTP"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Enter 6-digit OTP"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="font-mono text-center tracking-[0.35em] text-lg"
+                    required
+                  />
+
+                  <div className="flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      onClick={() => { setOtpStep(false); setOtp(""); setFormError(""); }}
+                      className="inline-flex items-center gap-1 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] font-heading font-500"
+                    >
+                      <PiArrowLeft size={13} /> Edit details
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResendOtp}
+                      disabled={cooldown > 0 || resending}
+                      className={cn(
+                        "font-heading font-600",
+                        cooldown > 0 || resending ? "text-[var(--color-ink-muted)] cursor-not-allowed" : "text-[#007AFF] hover:underline cursor-pointer"
+                      )}
+                    >
+                      {resending ? "Sending…" : cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {formError && (
                 <div className="flex items-start gap-2 text-[13px] text-[var(--color-danger)] bg-[var(--color-danger-light)] border border-[rgba(220,38,38,0.2)] px-4 py-3 rounded-[var(--radius-md)]">
@@ -249,10 +362,13 @@ export default function SignupPage() {
                 size="lg"
                 className="w-full !h-12 !text-[15px] !font-700"
                 loading={loading}
+                disabled={otpStep && otp.length !== 6}
                 icon={<PiArrowRight size={18} />}
                 iconPosition="right"
               >
-                {loading ? "Creating your account…" : "Create Institute"}
+                {loading
+                  ? otpStep ? "Creating your account…" : "Sending OTP…"
+                  : otpStep ? "Verify & Create Institute" : "Send Verification OTP"}
               </Button>
             </form>
 

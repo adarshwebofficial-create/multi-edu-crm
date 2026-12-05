@@ -9,6 +9,9 @@ import {
   PlatformSettingModel,
 } from "@/lib/server/models";
 import { getCashfreeEnv, isCashfreeConfigured } from "@/lib/server/cashfree";
+import { FREE_TRIAL_PLAN } from "@/lib/plans";
+import { isEmailConfigured, sendFreeTrialEmail } from "@/lib/server/email";
+import { logger } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +95,17 @@ export async function POST(req: NextRequest) {
           subscriptionSelectedAt: new Date(),
         },
       });
+
+      if (isEmailConfigured() && ctx.user.email) {
+        void sendFreeTrialEmail({
+          to: ctx.user.email,
+          instituteName: ctx.institute.name,
+          validTill: trialEnd,
+          features: FREE_TRIAL_PLAN.highlights,
+        }).catch((err) => {
+          logger.warn("Failed to send free trial email", { error: (err as Error).message });
+        });
+      }
 
       return {
         success: true,

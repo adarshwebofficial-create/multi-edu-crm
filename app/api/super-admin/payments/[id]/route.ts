@@ -7,6 +7,9 @@ import {
   InstituteModel,
   DiscountCodeModel,
 } from "@/lib/server/models";
+import { getPlanConfig } from "@/lib/plans";
+import { isEmailConfigured, sendPaymentReceiptEmail } from "@/lib/server/email";
+import { logger } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +79,23 @@ export async function PATCH(
           { code: payment.discountCode },
           { $inc: { usedCount: 1 } }
         ).exec();
+      }
+
+      if (isEmailConfigured() && payment.userEmail) {
+        const planCfg = getPlanConfig(payment.planId, "active");
+        void sendPaymentReceiptEmail({
+          to: payment.userEmail,
+          instituteName: payment.instituteName,
+          planName: planCfg.name,
+          billingCycle: payment.billingCycle,
+          amountPaid: payment.finalAmount,
+          transactionId: payment.utrNumber,
+          paidAt: now,
+          validTill: expiry,
+          features: planCfg.highlights,
+        }).catch((err) => {
+          logger.warn("Failed to send manual UTR receipt email", { error: (err as Error).message });
+        });
       }
 
       return {

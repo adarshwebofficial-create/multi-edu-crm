@@ -1734,3 +1734,66 @@ export const PlatformSettingModel = getOrCreateModel<IPlatformSetting, Model<IPl
   PlatformSettingSchema
 );
 
+// ── Email OTP Model (Signup, Login, Forgot Password) ─────────────────────────
+
+export type EmailOtpPurpose = "signup" | "login" | "forgot_password";
+
+export interface IEmailOtp extends Document {
+  emailNormalized: string;
+  purpose: EmailOtpPurpose;
+  codeHash: string;
+  attempts: number;
+  maxAttempts: number;
+  lastSentAt: Date;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const EmailOtpSchema = new Schema<IEmailOtp>(
+  {
+    emailNormalized: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+      index: true,
+    },
+    purpose: {
+      type: String,
+      enum: ["signup", "login", "forgot_password"],
+      required: true,
+    },
+    codeHash: {
+      type: String,
+      required: true,
+    },
+    attempts: {
+      type: Number,
+      default: 0,
+    },
+    maxAttempts: {
+      type: Number,
+      default: 5,
+    },
+    lastSentAt: {
+      type: Date,
+      required: true,
+      default: Date.now,
+    },
+    expiresAt: {
+      type: Date,
+      required: true,
+      index: { expires: 0 },
+    },
+  },
+  { timestamps: true }
+);
+
+EmailOtpSchema.index({ emailNormalized: 1, purpose: 1 }, { unique: true });
+
+export const EmailOtpModel = getOrCreateModel<IEmailOtp, Model<IEmailOtp>>(
+  "EmailOtp",
+  EmailOtpSchema
+);
+

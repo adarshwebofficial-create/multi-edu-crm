@@ -5,6 +5,8 @@ import {
   SubscriptionPaymentModel,
 } from "./models";
 import { logger } from "./logger";
+import { getPlanConfig } from "@/lib/plans";
+import { isEmailConfigured, sendPaymentReceiptEmail } from "./email";
 
 const CASHFREE_API_VERSION = "2023-08-01";
 
@@ -238,6 +240,23 @@ export async function activateSubscriptionFromCashfreeOrder(params: {
     planId: updated.planId,
     orderId: params.orderId,
   });
+
+  if (isEmailConfigured() && updated.userEmail) {
+    const planCfg = getPlanConfig(updated.planId, "active");
+    void sendPaymentReceiptEmail({
+      to: updated.userEmail,
+      instituteName: updated.instituteName,
+      planName: planCfg.name,
+      billingCycle: updated.billingCycle,
+      amountPaid: updated.finalAmount,
+      transactionId: params.bankReference || params.gatewayPaymentId || params.orderId,
+      paidAt: now,
+      validTill: expiry,
+      features: planCfg.highlights,
+    }).catch((err) => {
+      logger.warn("Failed to send Cashfree receipt email", { error: (err as Error).message });
+    });
+  }
 
   return { activated: true, alreadyApproved: false, subscriptionEnd: expiry };
 }
