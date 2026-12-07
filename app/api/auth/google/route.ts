@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 /**
  * GET /api/auth/google
  * Redirects the user to Google's OAuth consent screen.
- * Query param `intent` can be "login" or "signup" (default: "login").
  */
 export async function GET(req: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -15,8 +14,11 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const redirectUri = `${appUrl}/api/auth/google/callback`;
+  // Build redirect URI from the actual incoming request origin.
+  // This is always correct — whether running on localhost, Vercel preview,
+  // or production — as long as the same origin is registered in Google Console.
+  const requestUrl = new URL(req.url);
+  const redirectUri = `${requestUrl.origin}/api/auth/google/callback`;
 
   const params = new URLSearchParams({
     client_id:     clientId,

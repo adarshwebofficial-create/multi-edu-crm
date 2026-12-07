@@ -13,32 +13,31 @@ export async function GET(req: NextRequest) {
   const code  = searchParams.get("code");
   const error = searchParams.get("error");
 
-  const appUrl     = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const redirectUri = `${appUrl}/api/auth/google/callback`;
+  // Build origins from the actual request — same as the initiation route
+  const requestUrl  = new URL(req.url);
+  const origin      = requestUrl.origin;
+  const redirectUri = `${origin}/api/auth/google/callback`;
 
   // User denied Google consent
   if (error || !code) {
     logger.warn("Google OAuth cancelled or denied", { error });
-    return NextResponse.redirect(`${appUrl}/login?error=google_cancelled`);
+    return NextResponse.redirect(`${origin}/login?error=google_cancelled`);
   }
 
   try {
     const sessionInfo = await loginWithGoogle(code, redirectUri);
-
-    // Determine where to send the user (onboarding / subscribe / dashboard)
     const destination = landingRouteForSession(sessionInfo);
-
-    return NextResponse.redirect(`${appUrl}${destination}`);
+    return NextResponse.redirect(`${origin}${destination}`);
   } catch (err: any) {
     logger.error("Google OAuth callback failed", { message: err?.message });
 
-    const code = err?.code ?? "";
+    const errCode = err?.code ?? "";
     const errorParam =
-      code === "E_ACCOUNT_SUSPENDED" ? "google_suspended" :
-      code === "E_ACCOUNT_BANNED"    ? "google_banned" :
-      code === "E_NO_ACTIVE_MEMBERSHIP" ? "google_no_membership" :
+      errCode === "E_ACCOUNT_SUSPENDED"    ? "google_suspended"    :
+      errCode === "E_ACCOUNT_BANNED"       ? "google_banned"       :
+      errCode === "E_NO_ACTIVE_MEMBERSHIP" ? "google_no_membership":
       "google_failed";
 
-    return NextResponse.redirect(`${appUrl}/login?error=${errorParam}`);
+    return NextResponse.redirect(`${origin}/login?error=${errorParam}`);
   }
 }
