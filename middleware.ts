@@ -18,6 +18,7 @@ const API_PREFIX = "/api";
 const PUBLIC_API_PREFIXES = [
   "/api/auth/login",
   "/api/auth/signup",
+  "/api/auth/google",          // Google OAuth initiation + callback
   "/api/auth/register-student",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
@@ -25,6 +26,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/health",
   "/api/super-admin/claim",
   "/api/widget/enquiry",
+  "/api/plans",                // Public plan pricing (subscribe page)
 ];
 
 export const config = {
