@@ -77,6 +77,8 @@ interface AuthContextType {
     instituteName: string;
     otp: string;
   }) => Promise<{ success: boolean; error?: string; user?: AuthUser }>;
+  /** Redirects the browser to Google's OAuth consent screen. */
+  signInWithGoogle: () => void;
 }
 
 // ── Role → allowed routes ─────────────────────────────────────────────────────
@@ -284,9 +286,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const signInWithGoogle = useCallback(() => {
+    window.location.href = "/api/auth/google";
+  }, []);
+
   return (
     <AuthContext.Provider
-      value={{ user, loading, hydrated, login, logout, refresh: fetchSession, signup }}
+      value={{ user, loading, hydrated, login, logout, refresh: fetchSession, signup, signInWithGoogle }}
     >
       {children}
     </AuthContext.Provider>

@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,9 +11,11 @@ import { LoginArtShowcase } from "@/components/ui/hand-drawn/LoginArtShowcase";
 
 export default function LoginPage() {
   const router   = useRouter();
-  const { login } = useAuth();
+  const searchParams = useSearchParams();
+  const { login, signInWithGoogle } = useAuth();
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading]   = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
   const [otpStep, setOtpStep]   = useState(false);
@@ -21,6 +23,20 @@ export default function LoginPage() {
   const [cooldown, setCooldown] = useState(0);
   const [resending, setResending] = useState(false);
   const [error, setError]       = useState("");
+
+  // Show error from Google OAuth callback redirect
+  useEffect(() => {
+    const oauthError = searchParams.get("error");
+    if (!oauthError) return;
+    const messages: Record<string, string> = {
+      google_cancelled:     "Google sign-in was cancelled.",
+      google_failed:        "Google sign-in failed. Please try again.",
+      google_suspended:     "Your account has been suspended.",
+      google_banned:        "Your account has been banned.",
+      google_no_membership: "No active institute membership found for your account.",
+    };
+    setError(messages[oauthError] ?? "Sign-in failed. Please try again.");
+  }, [searchParams]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -184,6 +200,42 @@ export default function LoginPage() {
           ? otpStep ? "Verifying OTP…" : "Sending OTP…"
           : otpStep ? "Verify & Sign In" : "Continue"}
       </Button>
+
+      {/* ── Google Sign-In ── */}
+      {!otpStep && (
+        <>
+          <div className="relative my-1">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-[var(--color-hairline)]" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-white px-3 text-[12px] text-[var(--color-ink-muted)]">or</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => { setGoogleLoading(true); signInWithGoogle(); }}
+            disabled={googleLoading}
+            className="w-full h-11 flex items-center justify-center gap-3 rounded-[10px] border border-[var(--color-hairline)] bg-white hover:bg-[#F8F9FF] active:bg-[#EEF2FF] transition-colors text-[14px] font-heading font-600 text-[var(--color-ink)] shadow-sm disabled:opacity-60"
+          >
+            {googleLoading ? (
+              <svg className="animate-spin h-4 w-4 text-[var(--color-ink-muted)]" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+              </svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.8-6.8C35.8 2.5 30.2 0 24 0 14.7 0 6.7 5.4 2.9 13.3l7.9 6.1C12.6 13.2 17.9 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 6.9-10 6.9-17z"/>
+                <path fill="#FBBC05" d="M10.8 28.6A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.6L2.4 13.3A23.9 23.9 0 0 0 0 24c0 3.8.9 7.4 2.5 10.6l8.3-6z"/>
+                <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.5-5.8c-2 1.4-4.6 2.3-7.7 2.3-6.1 0-11.4-3.7-13.2-9.3l-8 6.1C6.6 42.6 14.7 48 24 48z"/>
+              </svg>
+            )}
+            {googleLoading ? "Redirecting…" : "Continue with Google"}
+          </button>
+        </>
+      )}
     </form>
   );
 

@@ -393,3 +393,217 @@ export async function loginWithPassword(
     roleLabel: MEMBERSHIP_ROLE_LABELS[role] ?? membership.role,
   };
 }
+
+// ── Google OAuth ──────────────────────────────────────────────────────────────
+
+export interface GoogleUserInfo {
+  sub: string;       // Google user ID
+  email: string;
+  email_verified: boolean;
+  name: string;
+  given_name?: string;
+  picture?: string;
+}
+
+/**
+ * Exchange a Google authorization code for an access token, then fetch the
+ * user's profile. Returns a SessionInfo (creates the user + institute on first
+ * sign-in) or throws ApiError.
+ */
+export async function loginWithGoogle(code: string, redirectUri: string): Promise<SessionInfo> {
+  await ensureMongoConnected();
+
+  const clientId     = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    throw ApiError.Internal("Google OAuth is not configured.");
+  }
+
+  // 1. Exchange code → tokens
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id:     clientId,
+      client_secret: clientSecret,
+      redirect_uri:  redirectUri,
+      grant_type:    "authorization_code",
+    }),
+  });
+
+  if (!tokenRes.ok) {
+    const err = await tokenRes.text();
+    logger.error("Google token exchange failed", { status: tokenRes.status, err });
+    throw ApiError.BadRequest("Google authentication failed. Please try again.");
+  }
+
+  const tokenData = await tokenRes.json() as { access_token: string };
+
+  // 2. Fetch Google profile
+  const profileRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: `Bearer ${tokenData.access_token}` },
+  });
+
+  if (!profileRes.ok) {
+    throw ApiError.BadRequest("Could not fetch Google profile.");
+  }
+
+  const profile = await profileRes.json() as GoogleUserInfo;
+
+  if (!profile.email_verified) {
+    throw ApiError.BadRequest("Your Google account email is not verified.");
+  }
+
+  const normalizedEmail = normalizeEmail(profile.email);
+
+  // 3. Find or create user
+  let user = await UserModel.findOne({ emailNormalized: normalizedEmail })
+    .select("+passwordHash +tokenVersion")
+    .exec();
+
+  if (!user) {
+    // New user — create User + Institute + Membership (same as signup flow)
+    const initials = profile.name
+      .trim()
+      .split(/\s+/)
+      .map((p) => p[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
+
+    const givenName  = profile.given_name || profile.name.split(" ")[0] || "User";
+    const instituteName = `${givenName}'s Institute`;
+    const slug = await generateUniqueSlug(instituteName);
+
+    const mongoSession = await mongoose.startSession();
+    mongoSession.startTransaction();
+    try {
+      const [newUser] = await UserModel.create(
+        [{
+          name: profile.name.trim(),
+          email: profile.email.trim(),
+          emailNormalized: normalizedEmail,
+          passwordHash: "google_oauth_no_password",
+          status: "active",
+          avatarInitials: initials,
+          photoUrl: profile.picture,
+        }],
+        { session: mongoSession }
+      );
+      const [newInstitute] = await InstituteModel.create(
+        [{
+          name: instituteName,
+          slug,
+          status: "active",
+          supportEmail: profile.email.trim(),
+        }],
+        { session: mongoSession }
+      );
+      const [newMembership] = await MembershipModel.create(
+        [{
+          userId: newUser._id,
+          instituteId: newInstitute._id,
+          role: "institute_owner",
+          status: "active",
+          lastActiveAt: new Date(),
+        }],
+        { session: mongoSession }
+      );
+
+      await mongoSession.commitTransaction();
+
+      const token = await createSession({
+        userId: newUser._id.toString(),
+        membershipId: newMembership._id.toString(),
+        instituteId: newInstitute._id.toString(),
+        role: "institute_owner",
+        tokenVersion: 0,
+      });
+      await setSessionCookie(token);
+
+      return {
+        user: toPublicUser(newUser),
+        institute: toPublicInstitute(newInstitute),
+        role: "institute_owner",
+        roleLabel: MEMBERSHIP_ROLE_LABELS.institute_owner,
+      };
+    } catch (err) {
+      await mongoSession.abortTransaction().catch(() => undefined);
+      logger.error("Google OAuth new user creation failed", { error: (err as Error).message });
+      throw ApiError.Internal("Could not create account. Please try again.");
+    } finally {
+      mongoSession.endSession().catch(() => undefined);
+    }
+  }
+
+  // 4. Existing user — same membership lookup as email/password login
+  if (user.status === "suspended") {
+    throw ApiError.Forbidden("Your account has been suspended.", { code: "E_ACCOUNT_SUSPENDED" });
+  }
+  if (user.status === "banned") {
+    throw ApiError.Forbidden("Your account has been banned.", { code: "E_ACCOUNT_BANNED" });
+  }
+  if (user.status !== "active") {
+    // Activate pending users who sign in via Google (email is already verified by Google)
+    user.status = "active";
+  }
+
+  // Update avatar if Google has a photo and we don't have one yet
+  if (profile.picture && !user.photoUrl) {
+    user.photoUrl = profile.picture;
+  }
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  const ROLE_PRIORITY: Record<string, number> = {
+    super_admin: 1, institute_owner: 2, admin: 3, counselor: 4,
+    teacher: 5, accountant: 6, student: 7, parent: 8,
+  };
+
+  const allActive = await MembershipModel.find({ userId: user._id, status: "active" })
+    .sort({ updatedAt: -1 })
+    .exec();
+
+  if (!allActive.length) {
+    throw ApiError.Forbidden("Your account does not have an active institute membership.", {
+      code: "E_NO_ACTIVE_MEMBERSHIP",
+    });
+  }
+
+  allActive.sort((a, b) => {
+    const pa = ROLE_PRIORITY[a.role] ?? 99;
+    const pb = ROLE_PRIORITY[b.role] ?? 99;
+    return pa !== pb ? pa - pb : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  });
+
+  const membership = allActive[0];
+  const institute  = await InstituteModel.findById(membership.instituteId).exec();
+
+  if (!institute || institute.status !== "active") {
+    throw ApiError.Forbidden("Your institute is not active.", { code: "E_INSTITUTE_INACTIVE" });
+  }
+
+  membership.lastActiveAt = new Date();
+  await membership.save();
+
+  const userWithToken = await UserModel.findById(user._id).select("+tokenVersion").lean().exec();
+  const token = await createSession({
+    userId: user._id.toString(),
+    membershipId: membership._id.toString(),
+    instituteId: institute._id.toString(),
+    role: membership.role,
+    tokenVersion: (userWithToken as any)?.tokenVersion || 0,
+  });
+  await setSessionCookie(token);
+
+  const role = membership.role as keyof typeof MEMBERSHIP_ROLE_LABELS;
+  return {
+    user: toPublicUser(user),
+    institute: toPublicInstitute(institute),
+    role: membership.role,
+    roleLabel: MEMBERSHIP_ROLE_LABELS[role] ?? membership.role,
+  };
+}
