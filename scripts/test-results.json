@@ -1,0 +1,297 @@
+{
+  "phases": {
+    "Authentication": {
+      "tests": [
+        {
+          "name": "Login with valid credentials",
+          "result": "FAIL",
+          "status": 429,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_RATE_LIMITED\",\"message\":\"Too many requests. Please try again later.\"},\"hasCookie\":false}",
+          "duration": 134
+        },
+        {
+          "name": "Access dashboard stats with session",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 17
+        },
+        {
+          "name": "Access protected route without session (expect 401)",
+          "result": "PASS",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 15
+        }
+      ],
+      "passed": 1,
+      "failed": 2
+    },
+    "Student Management": {
+      "tests": [
+        {
+          "name": "Create student 1: Rahul Sharma",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 16
+        },
+        {
+          "name": "Create student 2: Priya Patel",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 16
+        },
+        {
+          "name": "Create student 3: Amit Kumar",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 17
+        },
+        {
+          "name": "Create student 4: Sneha Singh",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 14
+        },
+        {
+          "name": "Create student 5: Rohit Verma",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 15
+        },
+        {
+          "name": "List all students",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"count\":0}",
+          "duration": 18
+        },
+        {
+          "name": "Test pagination (page=1, limit=3)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"count\":0}",
+          "duration": 14
+        },
+        {
+          "name": "Search for student by name (Priya)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"count\":0}",
+          "duration": 13
+        },
+        {
+          "name": "Create student 6 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 12
+        },
+        {
+          "name": "Create student 7 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 13
+        },
+        {
+          "name": "Create student 8 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 15
+        },
+        {
+          "name": "Create student 9 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 15
+        },
+        {
+          "name": "Create student 10 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 12
+        },
+        {
+          "name": "Create student 11 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 13
+        },
+        {
+          "name": "Create student 12 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 15
+        },
+        {
+          "name": "Create student 13 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 11
+        },
+        {
+          "name": "Create student 14 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 13
+        },
+        {
+          "name": "Create student 15 (approaching limit)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 14
+        },
+        {
+          "name": "Try creating 16th student (expect plan limit error)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 13
+        }
+      ],
+      "passed": 0,
+      "failed": 19
+    },
+    "Batch Management": {
+      "tests": [
+        {
+          "name": "Create batch: JEE 2026 Morning",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 11
+        },
+        {
+          "name": "Try creating 2nd batch (expect plan limit error)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 15
+        },
+        {
+          "name": "List all batches",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"count\":0}",
+          "duration": 12
+        }
+      ],
+      "passed": 0,
+      "failed": 3
+    },
+    "Leads Management": {
+      "tests": [
+        {
+          "name": "Create lead 1: Lead One",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 12
+        },
+        {
+          "name": "Create lead 2: Lead Two",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 16
+        },
+        {
+          "name": "Create lead 3: Lead Three",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 10
+        },
+        {
+          "name": "List all leads",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"count\":0}",
+          "duration": 10
+        }
+      ],
+      "passed": 0,
+      "failed": 4
+    },
+    "Plan Gates": {
+      "tests": [
+        {
+          "name": "Try creating exam (expect plan gate)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 16
+        },
+        {
+          "name": "Try creating announcement (expect plan gate)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 15
+        },
+        {
+          "name": "Try creating study material (expect plan gate)",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 13
+        }
+      ],
+      "passed": 0,
+      "failed": 3
+    },
+    "Security": {
+      "tests": [
+        {
+          "name": "Access protected route without auth (expect 401)",
+          "result": "PASS",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 13
+        },
+        {
+          "name": "Failed login attempt 1/6",
+          "result": "PASS",
+          "status": 429,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_RATE_LIMITED\",\"message\":\"Too many requests. Please try again later.\"}}",
+          "duration": 14
+        },
+        {
+          "name": "Check CSRF protection headers",
+          "result": "PASS",
+          "status": 401,
+          "response": "{\"headers\":{\"cache-control\":\"no-store, no-cache, must-revalidate\",\"connection\":\"keep-alive\",\"content-encoding\":\"gzip\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src 'self'; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requ",
+          "duration": 39
+        },
+        {
+          "name": "Test SQL injection protection in search",
+          "result": "FAIL",
+          "status": 401,
+          "response": "{\"success\":false,\"error\":{\"code\":\"E_UNAUTHORIZED\",\"message\":\"Not authenticated.\"}}",
+          "duration": 16
+        }
+      ],
+      "passed": 3,
+      "failed": 1
+    }
+  },
+  "startTime": 1796481876041,
+  "endTime": 1796481876731,
+  "totalTests": 36,
+  "totalPassed": 4,
+  "totalFailed": 32
+}

@@ -47,7 +47,7 @@ function loadEnv() {
 const ACCOUNT_STATUSES = ['pending', 'active', 'suspended', 'deleted'];
 const INSTITUTE_STATUSES = ['pending', 'active', 'suspended', 'deleted'];
 const MEMBERSHIP_STATUSES = ['active', 'inactive', 'suspended'];
-const ALL_MEMBERSHIP_ROLES = ['owner', 'admin', 'faculty', 'staff'];
+const ALL_MEMBERSHIP_ROLES = ['super_admin', 'institute_owner', 'admin', 'counselor', 'teacher', 'accountant', 'student', 'parent'];
 
 const UserSchema = new mongoose.Schema({
   name: {
@@ -262,7 +262,7 @@ async function createTestAccount() {
     const membership = new Membership({
       userId: user._id,
       instituteId: institute._id,
-      role: 'owner',
+      role: 'institute_owner',
       status: 'active',
       lastActiveAt: new Date(),
     });

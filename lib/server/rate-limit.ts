@@ -1,26 +1,52 @@
 /**
- * In-memory rate limiter for Edge Middleware.
- * Works for single-instance deployments.
- * For multi-instance: swap with Redis-backed limiter.
+ * Redis-backed rate limiter for production (Vercel serverless).
+ * Falls back to in-memory for development when Redis is not configured.
  */
 
+import { Redis } from "@upstash/redis";
+
+// In-memory fallback for development
 interface RateLimitEntry {
   count: number;
   resetAt: number;
 }
 
-const store = new Map<string, RateLimitEntry>();
-
-// Cleanup every 5 minutes to prevent memory leak
+const memoryStore = new Map<string, RateLimitEntry>();
 let lastCleanup = Date.now();
 const CLEANUP_INTERVAL = 5 * 60 * 1000;
 
-function cleanup() {
+function cleanupMemory() {
   const now = Date.now();
   if (now - lastCleanup < CLEANUP_INTERVAL) return;
   lastCleanup = now;
-  for (const [key, entry] of store) {
-    if (entry.resetAt <= now) store.delete(key);
+  for (const [key, entry] of memoryStore) {
+    if (entry.resetAt <= now) memoryStore.delete(key);
+  }
+}
+
+// Redis client (lazy initialization)
+let redis: Redis | null = null;
+
+function getRedisClient(): Redis | null {
+  if (redis) return redis;
+  
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  
+  if (!url || !token) {
+    // Redis not configured - will use in-memory fallback
+    return null;
+  }
+  
+  try {
+    redis = new Redis({
+      url,
+      token,
+    });
+    return redis;
+  } catch (error) {
+    console.error("Failed to initialize Redis client:", error);
+    return null;
   }
 }
 
@@ -43,18 +69,69 @@ export const RATE_LIMITS = {
   superAdmin: { windowMs: 60 * 60 * 1000, maxRequests: 3 },
 } as const;
 
-export function checkRateLimit(
+export async function checkRateLimit(
+  key: string,
+  config: RateLimitConfig
+): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
+  const redisClient = getRedisClient();
+  
+  // Use Redis if available (production), otherwise fall back to memory (development)
+  if (redisClient) {
+    return await checkRateLimitRedis(key, config, redisClient);
+  } else {
+    return checkRateLimitMemory(key, config);
+  }
+}
+
+/**
+ * Redis-based rate limiter (for production)
+ */
+async function checkRateLimitRedis(
+  key: string,
+  config: RateLimitConfig,
+  redis: Redis
+): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
+  const now = Date.now();
+  const windowKey = `ratelimit:${key}`;
+  
+  try {
+    // Use Redis INCR for atomic increment
+    const count = await redis.incr(windowKey);
+    
+    if (count === 1) {
+      // First request in this window - set expiry
+      const ttlSeconds = Math.ceil(config.windowMs / 1000);
+      await redis.expire(windowKey, ttlSeconds);
+    }
+    
+    const resetAt = now + config.windowMs;
+    const allowed = count <= config.maxRequests;
+    const remaining = Math.max(0, config.maxRequests - count);
+    
+    return { allowed, remaining, resetAt };
+  } catch (error) {
+    // If Redis fails, allow the request (fail open for availability)
+    // Log error for monitoring
+    console.error("Redis rate limit check failed:", error);
+    return { allowed: true, remaining: config.maxRequests, resetAt: now + config.windowMs };
+  }
+}
+
+/**
+ * In-memory rate limiter (fallback for development)
+ */
+function checkRateLimitMemory(
   key: string,
   config: RateLimitConfig
 ): { allowed: boolean; remaining: number; resetAt: number } {
-  cleanup();
+  cleanupMemory();
 
   const now = Date.now();
-  const entry = store.get(key);
+  const entry = memoryStore.get(key);
 
   if (!entry || entry.resetAt <= now) {
     // New window
-    store.set(key, { count: 1, resetAt: now + config.windowMs });
+    memoryStore.set(key, { count: 1, resetAt: now + config.windowMs });
     return { allowed: true, remaining: config.maxRequests - 1, resetAt: now + config.windowMs };
   }
 

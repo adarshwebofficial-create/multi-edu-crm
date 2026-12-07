@@ -24,6 +24,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/public",
   "/api/health",
   "/api/super-admin/claim",
+  "/api/widget/enquiry",
 ];
 
 export const config = {
@@ -109,7 +110,7 @@ export async function middleware(req: NextRequest) {
   const rateLimit = getRateLimitKey(pathname, `${ip}:${ua.slice(0, 50)}`);
   if (rateLimit) {
     const { key, config } = rateLimit;
-    const result = checkRateLimit(key, config);
+    const result = await checkRateLimit(key, config);
     if (!result.allowed) {
       if (isApiPath(pathname)) {
         return NextResponse.json(

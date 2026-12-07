@@ -1,0 +1,11 @@
+{
+  "userId": "6b1420b86c9a579bfebb75b0",
+  "email": "testowner@demo.com",
+  "password": "Test@123456",
+  "instituteId": "6b1420b76c9a579bfebb75af",
+  "instituteName": "Test Coaching Institute",
+  "instituteSlug": "test-coaching-institute-1796481207915",
+  "membershipId": "6b1420b86c9a579bfebb75b1",
+  "subscriptionPlan": "free_trial",
+  "subscriptionExpiresAt": "2026-12-12T14:33:27.915Z"
+}
