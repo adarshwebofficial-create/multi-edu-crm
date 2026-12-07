@@ -15,6 +15,7 @@ export interface AuthUser {
   role: UserRole;
   roleLabel: string;
   initials: string;
+  photoUrl?: string;
   instituteName?: string;
   instituteSlug?: string;
   instituteLogo?: string;
@@ -32,6 +33,7 @@ export interface SessionPayload {
     email: string;
     status: string;
     avatarInitials?: string;
+    photoUrl?: string;
   };
   institute?: {
     id: string;
@@ -146,6 +148,7 @@ function mapSessionToAuthUser(session: SessionPayload): AuthUser {
     role,
     roleLabel: session.roleLabel,
     initials: session.user.avatarInitials || initialsFor(session.user.name),
+    photoUrl: session.user.photoUrl,
     instituteName: session.institute?.name,
     instituteSlug: session.institute?.slug,
     instituteLogo: session.institute?.logoUrl,

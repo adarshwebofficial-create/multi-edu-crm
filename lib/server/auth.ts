@@ -24,6 +24,7 @@ export interface PublicUserInfo {
   email: string;
   status: string;
   avatarInitials?: string;
+  photoUrl?: string;
 }
 
 export interface PublicInstituteInfo {
@@ -55,6 +56,7 @@ export function toPublicUser(user: IUser): PublicUserInfo {
     email: user.email,
     status: user.status,
     avatarInitials: user.avatarInitials,
+    photoUrl: user.photoUrl,
   };
 }
 

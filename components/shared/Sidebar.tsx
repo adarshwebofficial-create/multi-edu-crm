@@ -137,8 +137,19 @@ export function Sidebar({ collapsed = false, onToggle, mobileOpen = false, onMob
       {user && !collapsed && (
         <div className="mx-3 mt-3.5 mb-1.5 px-3 py-2.5 rounded-[14px] bg-white/[0.06] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-b from-[#0A84FF] to-[#0066D6] flex items-center justify-center font-heading font-600 text-[11px] text-white flex-shrink-0 shadow-[0_2px_8px_rgba(0,122,255,0.4),inset_0_1px_0_rgba(255,255,255,0.25)]">
-              {user.initials}
+            <div className="w-8 h-8 rounded-full flex-shrink-0 overflow-hidden shadow-[0_2px_8px_rgba(0,122,255,0.4),inset_0_1px_0_rgba(255,255,255,0.25)]">
+              {user.photoUrl ? (
+                <img
+                  src={user.photoUrl}
+                  alt={user.name}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#0A84FF] to-[#0066D6] font-heading font-600 text-[11px] text-white">
+                  {user.initials}
+                </span>
+              )}
             </div>
             <div className="min-w-0">
               <p className="font-heading font-600 text-[13px] text-white/95 truncate leading-tight">{user.name}</p>

@@ -1,13 +1,13 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
-  PiMagnifyingGlass, PiSpinner, PiWarning, PiCheckCircle,
-  PiUserCirclePlus, PiKey, PiXCircle, PiArrowLeft, PiUsers,
-  PiShield, PiBuildings,
+  PiMagnifyingGlass, PiWarning, PiCheckCircle,
+  PiKey, PiXCircle, PiArrowLeft, PiUsers,
+  PiTrash,
 } from "react-icons/pi";
 
 interface SuperUser {
@@ -27,6 +27,95 @@ interface SuperUser {
   }>;
 }
 
+/** Generate initials-based avatar color from name */
+function getAvatarColor(name: string): string {
+  const colors = [
+    "#4F46E5", "#0891B2", "#059669", "#D97706",
+    "#DC2626", "#7C3AED", "#DB2777", "#EA580C",
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return colors[Math.abs(hash) % colors.length];
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function UserAvatar({ name }: { name: string }) {
+  const bg = getAvatarColor(name);
+  const initials = getInitials(name);
+  return (
+    <span
+      className="inline-flex items-center justify-center rounded-full text-white text-[11px] font-heading font-700 shrink-0"
+      style={{ width: 32, height: 32, background: bg }}
+    >
+      {initials}
+    </span>
+  );
+}
+
+/** Delete confirmation modal */
+function DeleteModal({
+  user,
+  onConfirm,
+  onCancel,
+  loading,
+}: {
+  user: SuperUser;
+  onConfirm: () => void;
+  onCancel: () => void;
+  loading: boolean;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/40" onClick={onCancel} />
+      {/* Dialog */}
+      <div className="relative z-10 bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] shadow-xl w-full max-w-md mx-4 p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="flex items-center justify-center w-10 h-10 rounded-full bg-[rgba(179,67,45,0.1)]">
+            <PiTrash size={20} className="text-[var(--color-danger)]" />
+          </span>
+          <div>
+            <h2 className="font-heading font-700 text-base text-[var(--color-ink)]">Delete User Permanently</h2>
+            <p className="text-xs text-[var(--color-ink-muted)]">This action cannot be undone.</p>
+          </div>
+        </div>
+
+        <div className="bg-[var(--color-canvas)] border border-[var(--color-hairline)] rounded-lg p-3 flex items-center gap-3">
+          <UserAvatar name={user.name} />
+          <div>
+            <p className="font-heading font-600 text-sm text-[var(--color-ink)]">{user.name}</p>
+            <p className="font-mono text-[11px] text-[var(--color-ink-muted)]">{user.email}</p>
+          </div>
+        </div>
+
+        <p className="text-sm text-[var(--color-ink-secondary)]">
+          Deleting this user will permanently remove their account and all associated memberships from the database. This cannot be recovered.
+        </p>
+
+        <div className="flex gap-2 justify-end pt-1">
+          <Button variant="secondary" size="sm" onClick={onCancel} disabled={loading}>
+            Cancel
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onConfirm}
+            disabled={loading}
+            className="bg-[rgba(179,67,45,0.08)] text-[var(--color-danger)] hover:bg-[rgba(179,67,45,0.16)] border border-[rgba(179,67,45,0.2)]"
+          >
+            {loading ? "Deleting…" : "Delete Permanently"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SuperAdminUsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -34,6 +123,7 @@ export default function SuperAdminUsersPage() {
   const [page, setPage] = useState(1);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SuperUser | null>(null);
 
   const params = new URLSearchParams({ page: String(page), limit: "20" });
   if (search) params.set("search", search);
@@ -46,7 +136,6 @@ export default function SuperAdminUsersPage() {
   const pagination = data?.data?.pagination;
 
   const handleAction = useCallback(async (userId: string, action: string, userName: string) => {
-    if (action === "delete" && !confirm(`Permanently delete user "${userName}"?`)) return;
     if (action === "suspend" && !confirm(`Suspend user "${userName}"? They will lose access immediately.`)) return;
 
     setActionLoading(userId);
@@ -72,10 +161,46 @@ export default function SuperAdminUsersPage() {
     }
   }, [mutate]);
 
+  const handleDelete = useCallback(async () => {
+    if (!deleteTarget) return;
+    setActionLoading(deleteTarget.id);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/super-admin/users/${deleteTarget.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setMessage({ type: "success", text: json.message });
+        setDeleteTarget(null);
+        mutate();
+      } else {
+        setMessage({ type: "error", text: json.error?.message || "Delete failed." });
+        setDeleteTarget(null);
+      }
+    } catch {
+      setMessage({ type: "error", text: "Network error." });
+      setDeleteTarget(null);
+    } finally {
+      setActionLoading(null);
+    }
+  }, [deleteTarget, mutate]);
+
   const roles = ["institute_owner", "admin", "counselor", "teacher", "accountant", "student", "parent"];
 
   return (
     <div className="space-y-6">
+      {/* Delete confirmation modal */}
+      {deleteTarget && (
+        <DeleteModal
+          user={deleteTarget}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteTarget(null)}
+          loading={actionLoading === deleteTarget.id}
+        />
+      )}
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-heading font-700 text-2xl text-[var(--color-ink)]">User Management</h1>
@@ -154,9 +279,14 @@ export default function SuperAdminUsersPage() {
                 {users.map((user) => (
                   <tr key={user.id} className="hover:bg-[var(--color-canvas)]">
                     <td className="p-4">
-                      <p className="font-heading font-600 text-[var(--color-ink)]">{user.name}</p>
-                      <p className="font-mono text-[11px] text-[var(--color-ink-muted)]">{user.email}</p>
-                      {user.phone && <p className="font-mono text-[11px] text-[var(--color-ink-muted)]">{user.phone}</p>}
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar name={user.name} />
+                        <div>
+                          <p className="font-heading font-600 text-[var(--color-ink)]">{user.name}</p>
+                          <p className="font-mono text-[11px] text-[var(--color-ink-muted)]">{user.email}</p>
+                          {user.phone && <p className="font-mono text-[11px] text-[var(--color-ink-muted)]">{user.phone}</p>}
+                        </div>
+                      </div>
                     </td>
                     <td className="p-4">
                       {user.memberships.length > 0 ? (
@@ -194,6 +324,7 @@ export default function SuperAdminUsersPage() {
                     </td>
                     <td className="p-4">
                       <div className="flex items-center justify-end gap-1">
+                        {/* Suspend / Activate */}
                         {user.status === "active" ? (
                           <Button
                             variant="ghost"
@@ -201,6 +332,7 @@ export default function SuperAdminUsersPage() {
                             onClick={() => handleAction(user.id, "suspend", user.name)}
                             disabled={actionLoading === user.id}
                             className="text-[var(--color-danger)] hover:bg-[rgba(179,67,45,0.08)]"
+                            title="Suspend user"
                           >
                             <PiXCircle size={14} />
                           </Button>
@@ -211,10 +343,12 @@ export default function SuperAdminUsersPage() {
                             onClick={() => handleAction(user.id, "activate", user.name)}
                             disabled={actionLoading === user.id}
                             className="text-[var(--color-success)] hover:bg-[rgba(34,153,84,0.08)]"
+                            title="Activate user"
                           >
                             <PiCheckCircle size={14} />
                           </Button>
                         )}
+                        {/* Force password reset */}
                         <Button
                           variant="ghost"
                           size="sm"
@@ -224,6 +358,17 @@ export default function SuperAdminUsersPage() {
                           title="Force password reset"
                         >
                           <PiKey size={14} />
+                        </Button>
+                        {/* Delete permanently */}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteTarget(user)}
+                          disabled={actionLoading === user.id}
+                          className="text-[var(--color-danger)] hover:bg-[rgba(179,67,45,0.08)] opacity-70 hover:opacity-100"
+                          title="Delete permanently"
+                        >
+                          <PiTrash size={14} />
                         </Button>
                       </div>
                     </td>
@@ -243,7 +388,7 @@ export default function SuperAdminUsersPage() {
                 {Array.from({ length: Math.min(pagination.totalPages, 5) }, (_, i) => i + 1).map((p) => (
                   <button
                     key={p}
-                    onClick={() => { /* update page */ }}
+                    onClick={() => setPage(p)}
                     className={cn(
                       "w-8 h-8 rounded text-xs font-heading",
                       p === pagination.page ? "bg-[var(--color-primary)] text-white" : "hover:bg-[var(--color-canvas)]"

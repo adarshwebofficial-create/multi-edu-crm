@@ -102,3 +102,46 @@ export async function PATCH(
     }
   });
 }
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  return withApiHandler(async () => {
+    const ctx = await requireRole(["super_admin"]);
+    await ensureMongoConnected();
+
+    const { id: userId } = await params;
+
+    if (!userId || !/^[0-9a-fA-F]{24}$/.test(userId)) {
+      throw ApiError.BadRequest("Invalid user ID.");
+    }
+
+    // Prevent self-deletion
+    if (ctx.user._id.toString() === userId) {
+      throw ApiError.BadRequest("You cannot delete your own account.");
+    }
+
+    const user = await UserModel.findById(userId).exec();
+    if (!user) {
+      throw ApiError.NotFound("User not found.");
+    }
+
+    const userName = user.name;
+    const userEmail = user.email;
+
+    // Permanently delete all memberships for this user
+    await MembershipModel.deleteMany({ userId: user._id }).exec();
+
+    // Permanently delete the user
+    await UserModel.deleteOne({ _id: user._id }).exec();
+
+    logger.info("Super admin: user permanently deleted", {
+      targetUserId: userId,
+      targetEmail: userEmail,
+      targetName: userName,
+    });
+
+    return { success: true, message: `User "${userName}" has been permanently deleted.` };
+  });
+}

@@ -524,9 +524,13 @@ export async function loginWithGoogle(code: string, redirectUri: string): Promis
       });
       await setSessionCookie(token);
 
+      // Re-fetch institute so Mongoose defaults (onboardingCompleted=false, etc.)
+      // are guaranteed to be present on the returned document.
+      const freshInstitute = await InstituteModel.findById(newInstitute._id).exec();
+
       return {
         user: toPublicUser(newUser),
-        institute: toPublicInstitute(newInstitute),
+        institute: toPublicInstitute(freshInstitute ?? newInstitute),
         role: "institute_owner",
         roleLabel: MEMBERSHIP_ROLE_LABELS.institute_owner,
       };

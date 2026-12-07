@@ -6,7 +6,7 @@ import type { SessionInfo } from "./auth";
  *
  *  - student / parent  → /portal
  *  - super_admin       → /super-admin
- *  - onboarding incomplete → /onboarding
+ *  - onboarding incomplete (false OR undefined) → /onboarding
  *  - plan not selected → /subscribe
  *  - otherwise         → /dashboard
  */
@@ -16,11 +16,12 @@ export function landingRouteForSession(session: SessionInfo): string {
   if (role === "student" || role === "parent") return "/portal";
   if (role === "super_admin") return "/super-admin";
 
-  if (!institute?.onboardingCompleted) return "/onboarding";
+  // onboardingCompleted is false OR undefined → send to onboarding
+  if (!institute || institute.onboardingCompleted !== true) return "/onboarding";
 
-  // If owner has completed onboarding but never chosen a plan → /subscribe
+  // Owner completed onboarding but never chose a plan → /subscribe
   const planOwnerRoles = ["institute_owner", "super_admin"];
-  if (planOwnerRoles.includes(role) && !institute?.subscriptionSelectedAt) {
+  if (planOwnerRoles.includes(role) && !institute.subscriptionSelectedAt) {
     return "/subscribe";
   }
 

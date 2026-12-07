@@ -252,8 +252,19 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
               "shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
             )}
           >
-            <div className="w-6.5 h-6.5 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-b from-[#0A84FF] to-[#0066D6] text-white font-heading font-700 text-[10px] shadow-[0_1px_4px_rgba(0,122,255,0.35)]">
-              {user?.initials ?? "??"}
+            <div className="w-6.5 h-6.5 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden shadow-[0_1px_4px_rgba(0,122,255,0.35)]">
+              {user?.photoUrl ? (
+                <img
+                  src={user.photoUrl}
+                  alt={user.name ?? "User"}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#0A84FF] to-[#0066D6] text-white font-heading font-700 text-[10px]">
+                  {user?.initials ?? "??"}
+                </span>
+              )}
             </div>
             <div className="text-left hidden sm:block">
               <p className="font-heading font-600 text-xs text-[var(--color-ink)] leading-none">{user?.name ?? "Guest"}</p>
