@@ -9,6 +9,7 @@ const PUBLIC_PATHS = new Set([
   "/signup",
   "/onboarding",
   "/register/student",
+  "/register/student/complete", // Post-Google student onboarding (pending cookie guards it)
   "/forgot-password",
   "/reset-password",
 ]);

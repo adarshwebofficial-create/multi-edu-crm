@@ -20,6 +20,11 @@ export async function GET(req: NextRequest) {
   const requestUrl = new URL(req.url);
   const redirectUri = `${requestUrl.origin}/api/auth/google/callback`;
 
+  // "mode" selects the post-auth flow: "owner" (default, legacy behavior)
+  // or "student" (student registration). It is encoded into the OAuth
+  // `state` param, which Google echoes back verbatim on the callback.
+  const mode = requestUrl.searchParams.get("mode") === "student" ? "student" : "owner";
+
   const params = new URLSearchParams({
     client_id:     clientId,
     redirect_uri:  redirectUri,
@@ -27,6 +32,7 @@ export async function GET(req: NextRequest) {
     scope:         "openid email profile",
     access_type:   "online",
     prompt:        "select_account",
+    state:         mode,
   });
 
   return NextResponse.redirect(

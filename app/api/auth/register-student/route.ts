@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureMongoConnected } from "@/lib/server/db";
 import { InstituteModel, MembershipModel, StudentModel, UserModel } from "@/lib/server/models";
+import {
+  PENDING_STUDENT_COOKIE,
+  PendingStudentPayload,
+  pendingStudentCookieOptions,
+  readPendingStudent,
+} from "@/lib/server/pending-student";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 
@@ -27,7 +33,12 @@ export async function POST(req: NextRequest) {
       requestedBatchId,
       stream,
       board,
+      googleLinked,
     } = body;
+
+    // Google path: profile was verified by Google and carried in the signed
+    // pending_student_google cookie; no password is involved.
+    const isGoogle = googleLinked === true;
 
     if (!instituteId || !mongoose.Types.ObjectId.isValid(instituteId)) {
       return NextResponse.json(
@@ -57,37 +68,82 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!password || password.length < 8) {
-      return NextResponse.json(
-        { success: false, error: { message: "Password must be at least 8 characters long." } },
-        { status: 400 }
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Verify the pending Google profile (signatures + email match) so the
+    // `googleLinked` flag cannot be spoofed without a real Google callback.
+    let googlePayload: PendingStudentPayload | null = null;
+    if (isGoogle) {
+      googlePayload = await readPendingStudent(
+        req.cookies.get(PENDING_STUDENT_COOKIE)?.value
       );
+      if (!googlePayload) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: { message: "Your Google session has expired. Please sign in with Google again." },
+          },
+          { status: 403 }
+        );
+      }
+      if (googlePayload.email.toLowerCase() !== normalizedEmail) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: { message: "The submitted email does not match the signed-in Google account." },
+          },
+          { status: 403 }
+        );
+      }
+
+      // Guardian info is required on the Google completion form.
+      if (!guardianName?.trim() || !guardianPhone?.trim() || !guardianRelation?.trim()) {
+        return NextResponse.json(
+          { success: false, error: { message: "Parent / guardian name, phone and relation are required." } },
+          { status: 400 }
+        );
+      }
+      if (!/^\d{10}$/.test(guardianPhone.trim())) {
+        return NextResponse.json(
+          { success: false, error: { message: "Guardian phone must be a valid 10-digit number." } },
+          { status: 400 }
+        );
+      }
     }
 
-    // Enforce strong password requirements
-    if (!/[A-Z]/.test(password)) {
-      return NextResponse.json(
-        { success: false, error: { message: "Password must contain at least one uppercase letter." } },
-        { status: 400 }
-      );
-    }
-    if (!/[a-z]/.test(password)) {
-      return NextResponse.json(
-        { success: false, error: { message: "Password must contain at least one lowercase letter." } },
-        { status: 400 }
-      );
-    }
-    if (!/\d/.test(password)) {
-      return NextResponse.json(
-        { success: false, error: { message: "Password must contain at least one digit." } },
-        { status: 400 }
-      );
-    }
-    if (!/[^A-Za-z0-9]/.test(password)) {
-      return NextResponse.json(
-        { success: false, error: { message: "Password must contain at least one special character." } },
-        { status: 400 }
-      );
+    if (!isGoogle) {
+      if (!password || password.length < 8) {
+        return NextResponse.json(
+          { success: false, error: { message: "Password must be at least 8 characters long." } },
+          { status: 400 }
+        );
+      }
+
+      // Enforce strong password requirements
+      if (!/[A-Z]/.test(password)) {
+        return NextResponse.json(
+          { success: false, error: { message: "Password must contain at least one uppercase letter." } },
+          { status: 400 }
+        );
+      }
+      if (!/[a-z]/.test(password)) {
+        return NextResponse.json(
+          { success: false, error: { message: "Password must contain at least one lowercase letter." } },
+          { status: 400 }
+        );
+      }
+      if (!/\d/.test(password)) {
+        return NextResponse.json(
+          { success: false, error: { message: "Password must contain at least one digit." } },
+          { status: 400 }
+        );
+      }
+      if (!/[^A-Za-z0-9]/.test(password)) {
+        return NextResponse.json(
+          { success: false, error: { message: "Password must contain at least one special character." } },
+          { status: 400 }
+        );
+      }
     }
 
     const instObjId = new mongoose.Types.ObjectId(instituteId);
@@ -98,8 +154,6 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     }
-
-    const normalizedEmail = email.trim().toLowerCase();
 
     // Check if user with this email already exists
     let user = await UserModel.findOne({ emailNormalized: normalizedEmail }).exec();
@@ -129,7 +183,20 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const initials = `${firstName.trim()} ${lastName.trim()}`
+      .trim()
+      .split(/\s+/)
+      .map((p) => p[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
+
+    // Google path: no password at all — the account authenticates via Google.
+    // The sentinel matches the owner-flow convention for Google-only users.
+    const passwordHash = isGoogle
+      ? "google_oauth_no_password"
+      : await bcrypt.hash(password, 10);
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
     if (!user) {
@@ -146,6 +213,10 @@ export async function POST(req: NextRequest) {
             passwordHash,
             phone: phone.trim(),
             status: "pending",
+            avatarInitials: initials,
+            ...(isGoogle && googlePayload?.photoUrl
+              ? { photoUrl: googlePayload.photoUrl }
+              : {}),
           },
         },
         { upsert: true, new: true }
@@ -156,6 +227,35 @@ export async function POST(req: NextRequest) {
           { status: 500 }
         );
       }
+    } else if (isGoogle) {
+      // The user already existed (e.g. registered at another institute) —
+      // sync the details the completion form captured, plus the Google photo.
+      await UserModel.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            name: fullName,
+            phone: phone.trim(),
+            ...(googlePayload?.photoUrl ? { photoUrl: googlePayload.photoUrl } : {}),
+            avatarInitials: initials,
+          },
+        }
+      ).exec();
+    } else {
+      // Pre-existing user on the plain path (e.g. already registered at
+      // another institute). The freshly chosen password MUST be stored —
+      // otherwise the student could never log in with it.
+      await UserModel.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            name: fullName,
+            phone: phone.trim(),
+            passwordHash,
+            avatarInitials: initials,
+          },
+        }
+      ).exec();
     }
 
     // Create pending membership
@@ -194,9 +294,12 @@ export async function POST(req: NextRequest) {
       status: "pending_approval",
       registeredOnline: true,
       portalAccess: true,
+      ...(isGoogle && googlePayload?.photoUrl
+        ? { photoUrl: googlePayload.photoUrl }
+        : {}),
     });
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       message: `Registration submitted successfully for ${institute.name}! Application Request ID: ${reqNumber}. The coaching owner will review and approve your registration.`,
       data: {
@@ -205,6 +308,14 @@ export async function POST(req: NextRequest) {
         studentId: student._id.toString(),
       },
     });
+
+    // The pending Google profile is consumed — clear the carrier cookie
+    // (same options as the set path, incl. secure in production).
+    if (isGoogle) {
+      res.cookies.set(PENDING_STUDENT_COOKIE, "", pendingStudentCookieOptions(0));
+    }
+
+    return res;
   } catch (error: any) {
     return NextResponse.json(
       { success: false, error: { message: error.message || "Registration failed. Please try again." } },

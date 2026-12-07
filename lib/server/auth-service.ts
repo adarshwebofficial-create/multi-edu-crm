@@ -11,6 +11,7 @@ import {
 } from "./validation";
 import { checkPasswordStrength, hashPassword, verifyPassword } from "./password";
 import { createSession, setSessionCookie } from "./session";
+import { signPendingStudentToken, setPendingStudentCookie } from "./pending-student";
 import { SessionInfo, toPublicInstitute, toPublicUser } from "./auth";
 import { MEMBERSHIP_ROLE_LABELS } from "./roles";
 import { issueEmailOtp, verifyAndConsumeEmailOtp } from "./otp";
@@ -406,13 +407,13 @@ export interface GoogleUserInfo {
 }
 
 /**
- * Exchange a Google authorization code for an access token, then fetch the
- * user's profile. Returns a SessionInfo (creates the user + institute on first
- * sign-in) or throws ApiError.
+ * Exchange a Google authorization code for an access token and fetch the
+ * user's profile. Shared by the owner and student Google flows.
  */
-export async function loginWithGoogle(code: string, redirectUri: string): Promise<SessionInfo> {
-  await ensureMongoConnected();
-
+export async function exchangeGoogleCode(
+  code: string,
+  redirectUri: string
+): Promise<GoogleUserInfo> {
   const clientId     = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
@@ -455,6 +456,154 @@ export async function loginWithGoogle(code: string, redirectUri: string): Promis
   if (!profile.email_verified) {
     throw ApiError.BadRequest("Your Google account email is not verified.");
   }
+
+  return profile;
+}
+
+/**
+ * Student-mode Google sign-in. Routes the user based on their current state:
+ *  - active student membership → full session (callback redirects to /portal)
+ *  - pending student membership → completion form (so a second institute
+ *    application stays possible), with a pending notice on the cookie
+ *  - active institute owner (no student membership) → /login?error=owner_account
+ *  - new/eligible user → a 15-minute signed `pending_student_google` cookie
+ *    (no User record is created here — the register API's upsert creates it
+ *    on submit) and a redirect to /register/student/complete
+ */
+export type LoginWithGoogleStudentResult =
+  | { action: "session_portal"; session: SessionInfo }
+  | { action: "redirect"; to: string };
+
+export async function loginWithGoogleStudent(
+  code: string,
+  redirectUri: string
+): Promise<LoginWithGoogleStudentResult> {
+  await ensureMongoConnected();
+
+  const profile = await exchangeGoogleCode(code, redirectUri);
+  const normalizedEmail = normalizeEmail(profile.email);
+
+  const user = await UserModel.findOne({ emailNormalized: normalizedEmail }).exec();
+  let pendingNotice: string | undefined;
+
+  if (user) {
+    if (user.status === "suspended") {
+      throw ApiError.Forbidden("Your account has been suspended.", { code: "E_ACCOUNT_SUSPENDED" });
+    }
+    if (user.status === "banned") {
+      throw ApiError.Forbidden("Your account has been banned.", { code: "E_ACCOUNT_BANNED" });
+    }
+
+    const memberships = await MembershipModel.find({ userId: user._id }).exec();
+    const studentMemberships = memberships.filter((m) => m.role === "student");
+    const activeStudent = studentMemberships.find((m) => m.status === "active");
+
+    if (activeStudent) {
+      // Approved student — create a full session, same as password login.
+      if (user.status !== "active") {
+        // Google already verified this email
+        user.status = "active";
+      }
+      if (profile.picture && !user.photoUrl) {
+        user.photoUrl = profile.picture;
+      }
+      user.lastLoginAt = new Date();
+      await user.save();
+
+      const institute = await InstituteModel.findById(activeStudent.instituteId).exec();
+      if (!institute || institute.status !== "active") {
+        throw ApiError.Forbidden("Your institute is not active.", { code: "E_INSTITUTE_INACTIVE" });
+      }
+
+      activeStudent.lastActiveAt = new Date();
+      await activeStudent.save();
+
+      const userWithToken = await UserModel.findById(user._id)
+        .select("+tokenVersion")
+        .lean()
+        .exec();
+      const token = await createSession({
+        userId: user._id.toString(),
+        membershipId: activeStudent._id.toString(),
+        instituteId: institute._id.toString(),
+        role: "student",
+        tokenVersion: (userWithToken as any)?.tokenVersion || 0,
+      });
+      await setSessionCookie(token);
+
+      logger.info("Student logged in via Google", {
+        userId: user._id.toString(),
+        instituteId: institute._id.toString(),
+      });
+
+      return {
+        action: "session_portal",
+        session: {
+          user: toPublicUser(user),
+          institute: toPublicInstitute(institute),
+          role: "student",
+          roleLabel: MEMBERSHIP_ROLE_LABELS.student,
+        },
+      };
+    }
+
+    if (studentMemberships.length > 0) {
+      // Pending (not yet approved) application. Let them re-enter the
+      // completion form so applying to a second coaching institute stays
+      // possible (parity with the plain registration path); choosing the same
+      // institute again returns the existing "already pending" message.
+      // The notice rides along on the pending cookie.
+      pendingNotice =
+        "You already have a pending admission application. You can apply to another coaching institute below, or wait for your existing application to be approved.";
+    } else {
+      const activeOwner = memberships.find(
+        (m) => m.role === "institute_owner" && m.status === "active"
+      );
+      if (activeOwner) {
+        return { action: "redirect", to: "/login?error=owner_account" };
+      }
+
+      // Existing non-owner user with no student membership — let them apply.
+      if (profile.picture && !user.photoUrl) {
+        user.photoUrl = profile.picture;
+        await user.save();
+      }
+    }
+  }
+
+  // New user OR eligible existing user. The User record is deliberately NOT
+  // created here: the register API's upsert creates it once the student
+  // actually submits the completion form. Creating a shell up front would
+  // block that email for institute-owner signup if the student abandons the
+  // form, and would leave the plain email/password path unable to store the
+  // chosen password for a pre-existing record.
+
+  // Carry the Google profile to the completion form via a 15-min signed cookie.
+  const nameParts = profile.name.trim().split(/\s+/);
+  const firstName = profile.given_name?.trim() || nameParts[0] || "";
+  const lastName = nameParts.slice(1).join(" ");
+
+  const token = await signPendingStudentToken({
+    firstName,
+    lastName,
+    email: normalizedEmail,
+    photoUrl: profile.picture,
+    googleSub: profile.sub,
+    ...(pendingNotice ? { notice: pendingNotice } : {}),
+  });
+  await setPendingStudentCookie(token);
+
+  return { action: "redirect", to: "/register/student/complete" };
+}
+
+/**
+ * Exchange a Google authorization code for a session (creates the user +
+ * institute on first sign-in) or throws ApiError.
+ */
+export async function loginWithGoogle(code: string, redirectUri: string): Promise<SessionInfo> {
+  await ensureMongoConnected();
+
+  const profile = await exchangeGoogleCode(code, redirectUri);
 
   const normalizedEmail = normalizeEmail(profile.email);
 

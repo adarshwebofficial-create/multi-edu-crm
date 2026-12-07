@@ -20,8 +20,20 @@ function useGoogleError(): string {
     google_suspended:     "Your account has been suspended.",
     google_banned:        "Your account has been banned.",
     google_no_membership: "No active institute membership found for your account.",
+    owner_account:         "This email belongs to an institute owner account. Please sign in with your password or use a different Google account.",
   };
   return messages[oauthError] ?? "Sign-in failed. Please try again.";
+}
+
+/** Reads ?info= from the URL and returns a neutral notice message. */
+function useGoogleInfo(): string {
+  const searchParams = useSearchParams();
+  const info = searchParams.get("info");
+  if (!info) return "";
+  const messages: Record<string, string> = {
+    application_pending: "Your admission application is pending approval. You can log in once the coaching owner approves it.",
+  };
+  return messages[info] ?? "";
 }
 
 /** Thin wrapper so useSearchParams is always inside a Suspense boundary. */
@@ -32,6 +44,22 @@ function GoogleErrorBanner({ onError }: { onError: (msg: string) => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [msg]);
   return null;
+}
+
+/** Neutral (non-error) notice banner driven by ?info=. */
+function GoogleInfoBanner({ info }: { info: string }) {
+  if (!info) return null;
+  return (
+    <div className="flex items-start gap-2 text-[13px] text-[#1D4ED8] bg-[#EFF6FF] border border-[rgba(29,78,216,0.2)] px-4 py-3 rounded-[var(--radius-md)]">
+      <span>ℹ {info}</span>
+    </div>
+  );
+}
+
+/** Self-contained variant that reads ?info= itself (use inside Suspense). */
+function GoogleInfoBannerWithSearch() {
+  const info = useGoogleInfo();
+  return <GoogleInfoBanner info={info} />;
 }
 
 export default function LoginPage() {
@@ -47,7 +75,6 @@ export default function LoginPage() {
   const [cooldown, setCooldown] = useState(0);
   const [resending, setResending] = useState(false);
   const [error, setError]       = useState("");
-
   useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
@@ -189,6 +216,11 @@ export default function LoginPage() {
           </div>
         </div>
       )}
+
+      {/* Neutral ?info= notice (e.g. pending student application) */}
+      <Suspense fallback={null}>
+        <GoogleInfoBannerWithSearch />
+      </Suspense>
 
       {error && (
         <div className="flex items-start gap-2 text-[13px] text-[var(--color-danger)] bg-[var(--color-danger-light)] border border-[rgba(220,38,38,0.2)] px-4 py-3 rounded-[var(--radius-md)]">

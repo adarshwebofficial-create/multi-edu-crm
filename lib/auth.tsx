@@ -80,7 +80,7 @@ interface AuthContextType {
     otp: string;
   }) => Promise<{ success: boolean; error?: string; user?: AuthUser }>;
   /** Redirects the browser to Google's OAuth consent screen. */
-  signInWithGoogle: () => void;
+  signInWithGoogle: (mode?: "student" | "owner") => void;
 }
 
 // ── Role → allowed routes ─────────────────────────────────────────────────────
@@ -289,8 +289,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const signInWithGoogle = useCallback(() => {
-    window.location.href = "/api/auth/google";
+  const signInWithGoogle = useCallback((mode?: "student" | "owner") => {
+    window.location.href =
+      mode === "student" ? "/api/auth/google?mode=student" : "/api/auth/google";
   }, []);
 
   return (

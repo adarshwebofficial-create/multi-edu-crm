@@ -18,6 +18,7 @@ import {
   PiPhone,
   PiEnvelope,
 } from "react-icons/pi";
+import { useAuth } from "@/lib/auth";
 
 interface InstituteOption {
   id: string;
@@ -38,7 +39,9 @@ interface BatchOption {
 
 export default function StudentRegisterPage() {
   const router = useRouter();
+  const { signInWithGoogle } = useAuth();
 
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [institutes, setInstitutes] = useState<InstituteOption[]>([]);
   const [batches, setBatches] = useState<BatchOption[]>([]);
   const [loadingInstitutes, setLoadingInstitutes] = useState(true);
@@ -133,8 +136,24 @@ export default function StudentRegisterPage() {
       setErrorMessage("Please enter a valid 10-digit mobile number.");
       return;
     }
-    if (password.length < 6) {
-      setErrorMessage("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setErrorMessage("Password must be at least 8 characters.");
+      return;
+    }
+    if (!/[A-Z]/.test(password)) {
+      setErrorMessage("Password must contain at least one uppercase letter.");
+      return;
+    }
+    if (!/[a-z]/.test(password)) {
+      setErrorMessage("Password must contain at least one lowercase letter.");
+      return;
+    }
+    if (!/\d/.test(password)) {
+      setErrorMessage("Password must contain at least one digit.");
+      return;
+    }
+    if (!/[^A-Za-z0-9]/.test(password)) {
+      setErrorMessage("Password must contain at least one special character.");
       return;
     }
     if (password !== confirmPassword) {
@@ -245,6 +264,42 @@ export default function StudentRegisterPage() {
 
         {/* Form Card */}
         <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-lg)] p-6 sm:p-8 shadow-card">
+          {/* Continue with Google — fastest path, auto-fills your details */}
+          <div className="mb-6">
+            <button
+              type="button"
+              onClick={() => { setGoogleLoading(true); signInWithGoogle("student"); }}
+              disabled={googleLoading}
+              className="w-full h-11 flex items-center justify-center gap-3 rounded-[10px] border border-[var(--color-hairline)] bg-white hover:bg-[#F8F9FF] active:bg-[#EEF2FF] transition-colors text-[14px] font-heading font-600 text-[var(--color-ink)] shadow-sm disabled:opacity-60"
+            >
+              {googleLoading ? (
+                <svg className="animate-spin h-4 w-4 text-[var(--color-ink-muted)]" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                </svg>
+              ) : (
+                <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                  <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.8-6.8C35.8 2.5 30.2 0 24 0 14.7 0 6.7 5.4 2.9 13.3l7.9 6.1C12.6 13.2 17.9 9.5 24 9.5z"/>
+                  <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 6.9-10 6.9-17z"/>
+                  <path fill="#FBBC05" d="M10.8 28.6A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.6L2.4 13.3A23.9 23.9 0 0 0 0 24c0 3.8.9 7.4 2.5 10.6l8.3-6z"/>
+                  <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.5-5.8c-2 1.4-4.6 2.3-7.7 2.3-6.1 0-11.4-3.7-13.2-9.3l-8 6.1C6.6 42.6 14.7 48 24 48z"/>
+                </svg>
+              )}
+              {googleLoading ? "Redirecting…" : "Continue with Google"}
+            </button>
+            <p className="text-[11px] text-[var(--color-ink-muted)] text-center mt-2">
+              We&apos;ll auto-fill your name, email and photo — you only pick your coaching and enter your mobile &amp; guardian details.
+            </p>
+            <div className="relative my-4">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-[var(--color-hairline)]" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-[var(--color-surface)] px-3 text-[12px] text-[var(--color-ink-muted)]">or register with email</span>
+              </div>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-6">
             {errorMessage && (
               <div className="p-3 bg-[rgba(179,67,45,0.08)] border border-[rgba(179,67,45,0.2)] rounded-[var(--radius-sm)] text-xs sm:text-sm text-[var(--color-danger)] font-medium">
@@ -401,7 +456,7 @@ export default function StudentRegisterPage() {
                   <div className="relative">
                     <input
                       type={showPassword ? "text" : "password"}
-                      placeholder="At least 6 characters"
+                      placeholder="At least 8 characters"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -415,6 +470,9 @@ export default function StudentRegisterPage() {
                       {showPassword ? <PiEyeSlash size={16} /> : <PiEye size={16} />}
                     </button>
                   </div>
+                  <p className="text-[11px] text-[var(--color-ink-muted)] mt-1">
+                    At least 8 characters with an uppercase letter, a lowercase letter, a number and a special character.
+                  </p>
                 </div>
                 <div>
                   <label className="font-heading text-[11px] font-600 uppercase tracking-widest text-[var(--color-ink-secondary)] block mb-1.5">
