@@ -13,6 +13,7 @@ import {
   PiShield,
   PiKey,
   PiCurrencyInr,
+  PiListChecks,
 } from "react-icons/pi";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ interface SuperAdminLayoutClientProps {
 const navItems = [
   { label: "Overview", href: "/super-admin", icon: PiChartLineUp },
   { label: "Payments & Discounts", href: "/super-admin/payments", icon: PiCurrencyInr },
+  { label: "Plan Pricing", href: "/super-admin/plans", icon: PiListChecks },
   { label: "Institutes", href: "/super-admin/institutes", icon: PiBuildings },
   { label: "Users", href: "/super-admin/users", icon: PiUsersThree },
   { label: "Audit Logs", href: "/super-admin/audit", icon: PiShield },

@@ -33,6 +33,7 @@ export default function SubscribePage() {
 
   const [selectedPlan, setSelectedPlan] = useState<PlanId>("growth");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
+  const [livePlans, setLivePlans] = useState<Record<string, { monthlyPrice: number; annualPrice: number }> | null>(null);
 
   // Payment states
   const [upiConfig, setUpiConfig] = useState<{ upiId: string; payeeName: string; notePrefix: string }>({
@@ -105,6 +106,19 @@ export default function SubscribePage() {
       } catch {
         // use default
       }
+      try {
+        const plansRes = await fetch("/api/plans");
+        const plansJson = await plansRes.json();
+        if (plansRes.ok && plansJson.success && plansJson.data?.plans) {
+          const map: Record<string, { monthlyPrice: number; annualPrice: number }> = {};
+          for (const p of plansJson.data.plans) {
+            map[p.planId] = { monthlyPrice: p.monthlyPrice, annualPrice: p.annualPrice };
+          }
+          setLivePlans(map);
+        }
+      } catch {
+        // silent fallback — livePlans stays null
+      }
     }
     loadUpi();
     void refresh();
@@ -128,7 +142,9 @@ export default function SubscribePage() {
   }, [hydrated, authLoading, user, router]);
 
   const plan = SUBSCRIPTION_PLANS[selectedPlan];
-  const baseAmount = billingCycle === "monthly" ? plan.monthlyPrice : plan.annualPrice;
+  const baseAmount = billingCycle === "monthly"
+    ? (livePlans?.[selectedPlan]?.monthlyPrice ?? plan.monthlyPrice)
+    : (livePlans?.[selectedPlan]?.annualPrice ?? plan.annualPrice);
   const finalAmount =
     appliedDiscount && Number.isFinite(appliedDiscount.finalAmount)
       ? appliedDiscount.finalAmount
@@ -404,7 +420,10 @@ export default function SubscribePage() {
           {(["starter", "growth", "enterprise"] as PlanId[]).map((pid) => {
             const p = SUBSCRIPTION_PLANS[pid];
             const isSelected = selectedPlan === pid;
-            const price = billingCycle === "monthly" ? p.monthlyPrice : p.annualPrice;
+            const liveP = livePlans?.[pid];
+            const price = billingCycle === "monthly"
+              ? (liveP?.monthlyPrice ?? p.monthlyPrice)
+              : (liveP?.annualPrice ?? p.annualPrice);
 
             return (
               <div
