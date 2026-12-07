@@ -1797,3 +1797,70 @@ export const EmailOtpModel = getOrCreateModel<IEmailOtp, Model<IEmailOtp>>(
   EmailOtpSchema
 );
 
+// ── PlanConfig Model ──────────────────────────────────────────────────────────
+
+export interface IPlanConfig extends Document {
+  planId: "starter" | "growth" | "enterprise";
+  monthlyPrice: number;
+  annualPrice: number;
+  features: {
+    examsAndResults: boolean;
+    studyMaterials: boolean;
+    announcements: boolean;
+    reports: boolean;
+    whatsAppAlerts: boolean;
+    whatsAppQueue: boolean;
+    idCardGenerator: boolean;
+    customLogoOnReceipts: boolean;
+    excelExport: boolean;
+    advancedAnalytics: boolean;
+    multipleStaffLogins: boolean;
+  };
+  updatedBy?: string;
+  updatedAt: Date;
+}
+
+const PlanConfigSchema = new Schema<IPlanConfig>(
+  {
+    planId: {
+      type: String,
+      required: true,
+      unique: true,
+      index: true,
+      enum: ["starter", "growth", "enterprise"],
+    },
+    monthlyPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    annualPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    features: {
+      examsAndResults: { type: Boolean, default: false },
+      studyMaterials: { type: Boolean, default: false },
+      announcements: { type: Boolean, default: false },
+      reports: { type: Boolean, default: false },
+      whatsAppAlerts: { type: Boolean, default: false },
+      whatsAppQueue: { type: Boolean, default: false },
+      idCardGenerator: { type: Boolean, default: false },
+      customLogoOnReceipts: { type: Boolean, default: false },
+      excelExport: { type: Boolean, default: false },
+      advancedAnalytics: { type: Boolean, default: false },
+      multipleStaffLogins: { type: Boolean, default: false },
+    },
+    updatedBy: {
+      type: String,
+      trim: true,
+    },
+  },
+  { timestamps: { createdAt: false, updatedAt: true } }
+);
+
+export const PlanConfigModel = getOrCreateModel<IPlanConfig, Model<IPlanConfig>>(
+  "PlanConfig",
+  PlanConfigSchema
+);

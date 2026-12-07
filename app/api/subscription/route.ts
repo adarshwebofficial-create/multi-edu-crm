@@ -7,6 +7,7 @@ import {
   SubscriptionPaymentModel,
   DiscountCodeModel,
   PlatformSettingModel,
+  PlanConfigModel,
 } from "@/lib/server/models";
 import { getCashfreeEnv, isCashfreeConfigured } from "@/lib/server/cashfree";
 import { FREE_TRIAL_PLAN } from "@/lib/plans";
@@ -15,10 +16,10 @@ import { logger } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_PRICES: Record<string, { monthly: number; annual: number; name: string }> = {
-  starter: { monthly: 50, annual: 500, name: "Starter" },
-  growth: { monthly: 70, annual: 700, name: "Growth" },
-  enterprise: { monthly: 100, annual: 1000, name: "Pro Enterprise" },
+const PLAN_PRICES_FALLBACK: Record<string, { monthly: number; annual: number; name: string }> = {
+  starter: { monthly: 100, annual: 999, name: "Starter" },
+  growth: { monthly: 199, annual: 1999, name: "Growth" },
+  enterprise: { monthly: 499, annual: 4999, name: "Pro Enterprise" },
 };
 
 export async function GET() {
@@ -121,7 +122,7 @@ export async function POST(req: NextRequest) {
     const rawUtr = (body.utrNumber || "").trim();
     const discountCode = typeof body.discountCode === "string" ? body.discountCode.trim().toUpperCase() : "";
 
-    if (!PLAN_PRICES[planId]) {
+    if (!PLAN_PRICES_FALLBACK[planId]) {
       return NextResponse.json(
         { success: false, error: { message: "Invalid subscription plan selected." } },
         { status: 400 }
@@ -158,7 +159,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const baseAmount = PLAN_PRICES[planId][billingCycle];
+    const planConfig = await PlanConfigModel.findOne({ planId }).lean().exec() ?? null;
+    const baseAmount = billingCycle === "monthly"
+      ? (planConfig?.monthlyPrice ?? PLAN_PRICES_FALLBACK[planId]?.monthly)
+      : (planConfig?.annualPrice ?? PLAN_PRICES_FALLBACK[planId]?.annual);
     let discountAmount = 0;
     let verifiedCode = "";
 

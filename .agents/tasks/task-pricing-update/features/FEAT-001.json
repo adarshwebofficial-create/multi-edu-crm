@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Update static pricing and add the DB-backed PlanConfig model plus all API routes. This covers: (1) updating prices in lib/plans.ts and app/api/subscription/route.ts, (2) adding the PlanConfig Mongoose model to lib/server/models.ts, (3) creating the protected super-admin plans API (GET + PUT) at app/api/super-admin/plans/route.ts, (4) creating the public plans API at app/api/plans/route.ts, and (5) updating app/api/subscription/route.ts POST handler to read live DB prices. These are all data/API-layer changes with no UI; they are independent of FEAT-002 (UI) except that FEAT-002 consumes the APIs created here.",
+  "status": "completed",
+  "steps": [
+    "Step 1 — Update lib/plans.ts: change starter monthlyPrice to 100, annualPrice to 999; growth monthlyPrice to 199, annualPrice to 1999; enterprise monthlyPrice to 499, annualPrice to 4999. Touch only those 6 number literals. All TypeScript types, feature flag values, and other fields stay unchanged.",
+    "Step 2 — Update the local PLAN_PRICES constant in app/api/subscription/route.ts (lines 18-22): starter { monthly: 100, annual: 999 }, growth { monthly: 199, annual: 1999 }, enterprise { monthly: 499, annual: 4999 }. This keeps the POST handler's amount validation in sync with the new static prices before the DB model is in place.",
+    "Step 3 — Add IPlanConfig interface, PlanConfigSchema, and PlanConfigModel export to the bottom of lib/server/models.ts (after the EmailOtpModel block). Schema fields: planId (String, unique, index, enum ['starter','growth','enterprise'], required), monthlyPrice (Number, required, min 0), annualPrice (Number, required, min 0), features (sub-document with 11 Boolean fields matching PlanFeatureConfig.features keys from lib/plans.ts, all default false), updatedBy (String, optional). Use { timestamps: { createdAt: false, updatedAt: true } } on the schema. Register with getOrCreateModel<IPlanConfig, Model<IPlanConfig>>('PlanConfig', PlanConfigSchema) and export as PlanConfigModel.",
+    "Step 4 — Create app/api/super-admin/plans/route.ts. Export dynamic='force-dynamic'. GET handler: await requireRole(['super_admin']), await ensureMongoConnected(), for each planId in ['starter','growth','enterprise'] call PlanConfigModel.findOne({ planId }).lean(), fall back to SUBSCRIPTION_PLANS[planId] if null, return { plans: [{planId, name, monthlyPrice, annualPrice, features}] }. PUT handler: await requireRole(['super_admin']), await ensureMongoConnected(), parse body {planId, monthlyPrice, annualPrice, features}, validate planId is one of the 3 valid values (throw ApiError.BadRequest otherwise), validate monthlyPrice/annualPrice are finite numbers >= 0, whitelist features keys to exactly the 11 keys from PlanFeatureConfig.features (drop any extra keys), call PlanConfigModel.findOneAndUpdate({planId}, {planId, monthlyPrice, annualPrice, features: whitelistedFeatures, updatedBy: ctx.user.email}, {upsert:true, new:true}), return { plan: doc }.",
+    "Step 5 — Create app/api/plans/route.ts. Export dynamic='force-dynamic'. GET only, no auth required. Call ensureMongoConnected(). For each of the 3 planIds, read PlanConfigModel.findOne({planId}).lean() and fall back to SUBSCRIPTION_PLANS[planId]. Return { plans: [{planId, name, monthlyPrice, annualPrice, features}] } wrapped in withApiHandler.",
+    "Step 6 — Update the POST handler in app/api/subscription/route.ts to read live DB prices. After ensureMongoConnected() in the POST handler (not GET), look up: const planConfig = await PlanConfigModel.findOne({ planId }).lean() ?? null; const baseAmount = billingCycle === 'monthly' ? (planConfig?.monthlyPrice ?? PLAN_PRICES[planId]?.monthly) : (planConfig?.annualPrice ?? PLAN_PRICES[planId]?.annual). Import PlanConfigModel from '@/lib/server/models' (it is already imported from that module; just add PlanConfigModel to the destructured import). Keep PLAN_PRICES as a fallback constant, just rename it PLAN_PRICES_FALLBACK and update the values to match new prices."
+  ],
+  "acceptance_criteria": [
+    "lib/plans.ts shows starter 100/999, growth 199/1999, enterprise 499/4999 as monthlyPrice/annualPrice",
+    "app/api/subscription/route.ts PLAN_PRICES_FALLBACK has matching updated values",
+    "PlanConfigModel is exported from lib/server/models.ts with correct schema shape",
+    "GET /api/super-admin/plans returns all 3 plans with static fallback prices when no DB docs exist",
+    "PUT /api/super-admin/plans updates a plan in MongoDB and GET reflects the new values on next call",
+    "GET /api/plans returns 3 plans without requiring authentication",
+    "POST /api/subscription uses live DB price if a PlanConfig doc exists, otherwise falls back to PLAN_PRICES_FALLBACK",
+    "npm run build completes with zero TypeScript errors"
+  ],
+  "verification": [
+    "npm run build — must complete with zero errors"
+  ],
+  "blocked_reason": null,
+  "findings": "All 6 steps implemented and verified. lib/plans.ts prices updated (starter 100/999, growth 199/1999, enterprise 499/4999). app/api/subscription/route.ts renamed PLAN_PRICES to PLAN_PRICES_FALLBACK with new values and POST handler now reads live DB price via PlanConfigModel with fallback. PlanConfigModel added to lib/server/models.ts with IPlanConfig interface, schema (planId enum, prices, 11 feature booleans, updatedBy, timestamps updatedAt only). app/api/super-admin/plans/route.ts created (GET + PUT, requireRole super_admin, upsert). app/api/plans/route.ts created (public GET, no auth). npm run build passes with zero TypeScript/build errors."
+}
