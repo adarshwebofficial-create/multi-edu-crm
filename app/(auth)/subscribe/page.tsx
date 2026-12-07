@@ -95,7 +95,10 @@ export default function SubscribePage() {
   useEffect(() => {
     async function loadUpi() {
       try {
-        const res = await fetch("/api/subscription");
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        const res = await fetch("/api/subscription", { signal: controller.signal });
+        clearTimeout(timeout);
         const json = await res.json();
         if (json.success && json.data?.upiConfig) {
           setUpiConfig(json.data.upiConfig);
@@ -107,7 +110,10 @@ export default function SubscribePage() {
         // use default
       }
       try {
-        const plansRes = await fetch("/api/plans");
+        const controller2 = new AbortController();
+        const timeout2 = setTimeout(() => controller2.abort(), 8000);
+        const plansRes = await fetch("/api/plans", { signal: controller2.signal });
+        clearTimeout(timeout2);
         const plansJson = await plansRes.json();
         if (plansRes.ok && plansJson.success && plansJson.data?.plans) {
           const map: Record<string, { monthlyPrice: number; annualPrice: number }> = {};

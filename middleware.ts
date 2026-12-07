@@ -22,11 +22,13 @@ const PUBLIC_API_PREFIXES = [
   "/api/auth/register-student",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
+  "/api/auth/send-otp",        // OTP dispatch (signup, login, forgot-password) — no session required
   "/api/public",
   "/api/health",
   "/api/super-admin/claim",
   "/api/widget/enquiry",
   "/api/plans",                // Public plan pricing (subscribe page)
+  "/api/webhooks/cashfree",    // Cashfree webhook — HMAC-verified, must not require session
 ];
 
 export const config = {

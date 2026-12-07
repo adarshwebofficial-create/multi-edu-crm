@@ -83,6 +83,19 @@ export async function POST(req: NextRequest) {
     // Handle Trial activation — always starts on "free_trial" (Starter limits)
     // so trial users cannot unlock Growth/Pro Enterprise features for free.
     if (body.action === "start_trial") {
+      // Prevent re-trial: if the institute already had a trial or any subscription,
+      // reject the request so that the same account cannot claim unlimited free trials.
+      const freshInstitute = await InstituteModel.findById(ctx.institute._id).lean().exec();
+      if (freshInstitute?.subscriptionSelectedAt) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: { message: "Your institute has already used its free trial or selected a plan. Please subscribe to continue." },
+          },
+          { status: 400 }
+        );
+      }
+
       const planToSet = "free_trial";
       const trialDays = 7;
       const trialEnd = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000);

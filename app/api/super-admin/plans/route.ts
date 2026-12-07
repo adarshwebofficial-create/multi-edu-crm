@@ -62,11 +62,11 @@ export async function PUT(req: NextRequest) {
     const monthlyPrice = Number(body.monthlyPrice);
     const annualPrice = Number(body.annualPrice);
 
-    if (!isFinite(monthlyPrice) || monthlyPrice < 0) {
-      throw ApiError.BadRequest("monthlyPrice must be a finite number >= 0.");
+    if (!isFinite(monthlyPrice) || monthlyPrice < 1) {
+      throw ApiError.BadRequest("monthlyPrice must be a finite number >= 1.");
     }
-    if (!isFinite(annualPrice) || annualPrice < 0) {
-      throw ApiError.BadRequest("annualPrice must be a finite number >= 0.");
+    if (!isFinite(annualPrice) || annualPrice < 1) {
+      throw ApiError.BadRequest("annualPrice must be a finite number >= 1.");
     }
 
     // Whitelist only the known 11 feature keys

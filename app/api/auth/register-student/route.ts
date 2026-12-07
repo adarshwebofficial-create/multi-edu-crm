@@ -133,14 +133,29 @@ export async function POST(req: NextRequest) {
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
     if (!user) {
-      user = await UserModel.create({
-        name: fullName,
-        email: normalizedEmail,
-        emailNormalized: normalizedEmail,
-        passwordHash,
-        phone: phone.trim(),
-        status: "pending",
-      });
+      // Use findOneAndUpdate with upsert=true to avoid a race condition where two
+      // concurrent requests with the same email both pass the findOne check above
+      // and each attempt to create a new User document.
+      user = await UserModel.findOneAndUpdate(
+        { emailNormalized: normalizedEmail },
+        {
+          $setOnInsert: {
+            name: fullName,
+            email: normalizedEmail,
+            emailNormalized: normalizedEmail,
+            passwordHash,
+            phone: phone.trim(),
+            status: "pending",
+          },
+        },
+        { upsert: true, new: true }
+      ).exec();
+      if (!user) {
+        return NextResponse.json(
+          { success: false, error: { message: "Account creation failed. Please try again." } },
+          { status: 500 }
+        );
+      }
     }
 
     // Create pending membership
