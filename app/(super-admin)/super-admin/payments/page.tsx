@@ -638,15 +638,19 @@ export default function SuperAdminPaymentsPage() {
                         <td className="p-3">
                           <button
                             type="button"
-                            onClick={() => handleToggleDiscount(d.id, d.isActive)}
+                            onClick={() => !d.isExpired && handleToggleDiscount(d.id, d.isActive)}
+                            disabled={d.isExpired}
                             className={cn(
-                              "px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold border cursor-pointer",
-                              d.isActive
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                                : "bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200"
+                              "px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold border",
+                              d.isExpired
+                                ? "bg-red-50 text-red-600 border-red-200 cursor-not-allowed opacity-80"
+                                : d.isActive
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                                : "bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200 cursor-pointer"
                             )}
+                            title={d.isExpired ? `Expired on ${new Date(d.expiresAt).toLocaleDateString("en-IN")}` : d.isActive ? "Click to pause" : "Click to activate"}
                           >
-                            {d.isActive ? "Active ✓" : "Paused"}
+                            {d.isExpired ? "Expired" : d.isActive ? "Active ✓" : "Paused"}
                           </button>
                         </td>
                         <td className="p-3 text-right">

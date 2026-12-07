@@ -16,21 +16,26 @@ export async function GET() {
       .lean()
       .exec();
 
+    const now = new Date();
     return {
-      discounts: discounts.map((d) => ({
-        id: d._id.toString(),
-        code: d.code,
-        discountType: d.discountType,
-        discountValue: d.discountValue,
-        minOrderValue: d.minOrderValue || 0,
-        maxDiscountAmount: d.maxDiscountAmount || null,
-        maxUses: d.maxUses,
-        usedCount: d.usedCount,
-        expiresAt: d.expiresAt || null,
-        isActive: d.isActive,
-        notes: d.notes || "",
-        createdAt: d.createdAt,
-      })),
+      discounts: discounts.map((d) => {
+        const isExpired = !!(d.expiresAt && new Date(d.expiresAt) < now);
+        return {
+          id: d._id.toString(),
+          code: d.code,
+          discountType: d.discountType,
+          discountValue: d.discountValue,
+          minOrderValue: d.minOrderValue || 0,
+          maxDiscountAmount: d.maxDiscountAmount || null,
+          maxUses: d.maxUses,
+          usedCount: d.usedCount,
+          expiresAt: d.expiresAt || null,
+          isActive: d.isActive,
+          isExpired,
+          notes: d.notes || "",
+          createdAt: d.createdAt,
+        };
+      }),
     };
   });
 }

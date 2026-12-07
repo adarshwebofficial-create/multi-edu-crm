@@ -15,6 +15,7 @@ interface SuperUser {
   name: string;
   email: string;
   phone: string | null;
+  photoUrl: string | null;
   status: string;
   createdAt: string;
   lastLoginAt: string | null;
@@ -44,7 +45,30 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function UserAvatar({ name }: { name: string }) {
+function UserAvatar({ name, photoUrl }: { name: string; photoUrl?: string | null }) {
+  if (photoUrl) {
+    return (
+      <img
+        src={photoUrl}
+        alt={name}
+        referrerPolicy="no-referrer"
+        className="inline-block rounded-full shrink-0 object-cover"
+        style={{ width: 32, height: 32 }}
+        onError={(e) => {
+          // If the Google photo fails to load, swap in the initials avatar
+          const target = e.currentTarget;
+          const parent = target.parentElement;
+          if (!parent) return;
+          const bg = getAvatarColor(name);
+          const initials = getInitials(name);
+          const span = document.createElement("span");
+          span.style.cssText = `width:32px;height:32px;background:${bg};display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;color:white;font-size:11px;font-weight:700;flex-shrink:0`;
+          span.textContent = initials;
+          parent.replaceChild(span, target);
+        }}
+      />
+    );
+  }
   const bg = getAvatarColor(name);
   const initials = getInitials(name);
   return (
@@ -86,7 +110,7 @@ function DeleteModal({
         </div>
 
         <div className="bg-[var(--color-canvas)] border border-[var(--color-hairline)] rounded-lg p-3 flex items-center gap-3">
-          <UserAvatar name={user.name} />
+          <UserAvatar name={user.name} photoUrl={user.photoUrl} />
           <div>
             <p className="font-heading font-600 text-sm text-[var(--color-ink)]">{user.name}</p>
             <p className="font-mono text-[11px] text-[var(--color-ink-muted)]">{user.email}</p>
@@ -280,7 +304,7 @@ export default function SuperAdminUsersPage() {
                   <tr key={user.id} className="hover:bg-[var(--color-canvas)]">
                     <td className="p-4">
                       <div className="flex items-center gap-2.5">
-                        <UserAvatar name={user.name} />
+                        <UserAvatar name={user.name} photoUrl={user.photoUrl} />
                         <div>
                           <p className="font-heading font-600 text-[var(--color-ink)]">{user.name}</p>
                           <p className="font-mono text-[11px] text-[var(--color-ink-muted)]">{user.email}</p>

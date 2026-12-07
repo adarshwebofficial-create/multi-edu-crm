@@ -67,6 +67,7 @@ export async function GET(req: NextRequest) {
           name: user.name,
           email: user.email,
           phone: user.phone || null,
+          photoUrl: user.photoUrl || null,
           status: user.status,
           createdAt: user.createdAt,
           lastLoginAt: user.lastLoginAt || null,
