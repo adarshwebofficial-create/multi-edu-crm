@@ -1,0 +1,31 @@
+{
+  "project_type": "Next.js 14 App Router + TypeScript multi-tenant SaaS (EduCRM). Single workspace, no monorepo.",
+  "language": "TypeScript",
+  "build_system": "Next.js via npm. No separate bundler config. Quirk: `cross-env NODE_OPTIONS=--max-old-space-size=4096` is set in the dev script.",
+  "test_framework": "No automated test runner configured. Verification is TypeScript compile + `npm run build` success.",
+  "build_command": "npm run build",
+  "test_command": "npm run build",
+  "verification_instructions": "Run `npm run build` from the workspace root (c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm). Zero TypeScript errors and zero build errors = passing. For manual smoke tests, run `npm run dev` and verify routes in browser.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows host, bash shell. All paths must use the absolute workspace root: c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm. Do NOT create files outside this directory.",
+  "contribution_requirements": "No AGENTS.md found. Follow existing code patterns exactly: withApiHandler wrapper, requireRole guard, ensureMongoConnected, getOrCreateModel registration in models.ts.",
+  "key_patterns": "1) API routes: `export const dynamic = 'force-dynamic'`; wrap handler in `withApiHandler(async () => { await requireRole/requireAuth(); await ensureMongoConnected(); ... return plain_object; })`. 2) Models: append interface + schema + getOrCreateModel call + export at bottom of lib/server/models.ts. 3) Super-admin pages: 'use client', useState-based fetch with credentials:'include', loading skeletons, slate-800/slate-50/white palette, font-heading/font-mono/font-700 classes, bg-white border border-slate-200 rounded cards. 4) Nav items: objects in navItems array in SuperAdminLayoutClient.tsx with { label, href, icon } shape. 5) Subscribe page: existing useEffect loads /api/subscription; add parallel fetch of /api/plans; merge live prices with static SUBSCRIPTION_PLANS as fallback.",
+  "relevant_files": [
+    "lib/plans.ts",
+    "lib/server/models.ts",
+    "lib/server/errors.ts",
+    "lib/server/auth.ts",
+    "lib/server/db.ts",
+    "app/api/super-admin/stats/route.ts",
+    "app/api/super-admin/settings/route.ts",
+    "app/api/super-admin/discounts/route.ts",
+    "app/api/subscription/route.ts",
+    "app/(super-admin)/SuperAdminLayoutClient.tsx",
+    "app/(super-admin)/super-admin/page.tsx",
+    "app/(super-admin)/super-admin/payments/page.tsx",
+    "app/(super-admin)/layout.tsx",
+    "app/(auth)/subscribe/page.tsx",
+    "hooks/use-api.ts"
+  ],
+  "directory_structure": "app/(super-admin)/super-admin/ — super-admin pages (page.tsx + subdirs per section); app/(super-admin)/SuperAdminLayoutClient.tsx — nav + layout shell; app/api/super-admin/* — protected API routes; app/api/subscription/ — subscription flow APIs; app/(auth)/subscribe/ — subscribe page; lib/plans.ts — static plan definitions; lib/server/models.ts — all Mongoose models (append new ones at the bottom); lib/server/{auth,db,errors}.ts — shared server utilities."
+}

@@ -1,0 +1,7 @@
+{
+  "task_id": "task-pricing-update",
+  "task_description": "Update static subscription prices in lib/plans.ts (starter 100/999, growth 199/1999, enterprise 499/4999), add a PlanConfig Mongoose model for DB-backed overrides, build a super-admin Plan Pricing page at /super-admin/plans with per-plan price editing and feature-flag toggles, add a public /api/plans endpoint, update the subscribe page to show live DB prices, and add a nav item to SuperAdminLayoutClient.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}
