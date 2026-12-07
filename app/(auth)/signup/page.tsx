@@ -422,15 +422,14 @@ export default function SignupPage() {
 
           <div className="lg:hidden flex items-center justify-center mt-7">
             <p className="text-[12px] text-[var(--color-ink-muted)]">
-              © 2024 Expecto EduCRM · All rights reserved
+                © {new Date().getFullYear()} Expecto Online · All rights reserved
             </p>
           </div>
           <div className="hidden lg:flex items-center justify-between mt-7 px-1">
             <p className="text-[13px] text-[var(--color-ink-muted)]">
-              © 2024 Expecto EduCRM
+                © {new Date().getFullYear()} Expecto EduCRM
             </p>
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[var(--color-success)]" />
               <p className="text-[13px] text-[var(--color-ink-muted)]">
                 All systems operational
               </p>
