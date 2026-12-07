@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,33 @@ import { PiEye, PiEyeSlash, PiArrowRight, PiEnvelopeSimple, PiArrowLeft } from "
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { LoginArtShowcase } from "@/components/ui/hand-drawn/LoginArtShowcase";
 
+/** Reads ?error= from the URL and returns a human-readable message. */
+function useGoogleError(): string {
+  const searchParams = useSearchParams();
+  const oauthError = searchParams.get("error");
+  if (!oauthError) return "";
+  const messages: Record<string, string> = {
+    google_cancelled:     "Google sign-in was cancelled.",
+    google_failed:        "Google sign-in failed. Please try again.",
+    google_suspended:     "Your account has been suspended.",
+    google_banned:        "Your account has been banned.",
+    google_no_membership: "No active institute membership found for your account.",
+  };
+  return messages[oauthError] ?? "Sign-in failed. Please try again.";
+}
+
+/** Thin wrapper so useSearchParams is always inside a Suspense boundary. */
+function GoogleErrorBanner({ onError }: { onError: (msg: string) => void }) {
+  const msg = useGoogleError();
+  useEffect(() => {
+    if (msg) onError(msg);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msg]);
+  return null;
+}
+
 export default function LoginPage() {
   const router   = useRouter();
-  const searchParams = useSearchParams();
   const { login, signInWithGoogle } = useAuth();
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading]   = useState(false);
@@ -23,20 +47,6 @@ export default function LoginPage() {
   const [cooldown, setCooldown] = useState(0);
   const [resending, setResending] = useState(false);
   const [error, setError]       = useState("");
-
-  // Show error from Google OAuth callback redirect
-  useEffect(() => {
-    const oauthError = searchParams.get("error");
-    if (!oauthError) return;
-    const messages: Record<string, string> = {
-      google_cancelled:     "Google sign-in was cancelled.",
-      google_failed:        "Google sign-in failed. Please try again.",
-      google_suspended:     "Your account has been suspended.",
-      google_banned:        "Your account has been banned.",
-      google_no_membership: "No active institute membership found for your account.",
-    };
-    setError(messages[oauthError] ?? "Sign-in failed. Please try again.");
-  }, [searchParams]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -241,6 +251,10 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex">
+      {/* Reads ?error= param — must be inside Suspense because it uses useSearchParams */}
+      <Suspense fallback={null}>
+        <GoogleErrorBanner onError={setError} />
+      </Suspense>
 
       {/* ── LEFT PANEL (desktop only) ──────────────────── */}
       <div className="hidden lg:block w-[48%] relative" style={{ minHeight: "100vh" }}>
