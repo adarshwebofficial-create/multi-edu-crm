@@ -1090,6 +1090,13 @@ export interface IExam extends Document {
   examDate: Date;
   totalMarks: number;
   passingMarks: number;
+  questionType?: "mcq_single" | "mcq_multi" | "fill" | "code" | "subjective" | "mixed";
+  isPublished?: boolean;
+  publishedAt?: Date;
+  durationMinutes?: number;
+  instructions?: string;
+  showResultsImmediately?: boolean;
+  allowedViolations?: number;
   results: IExamResult[];
   createdBy?: mongoose.Types.ObjectId;
   updatedBy?: mongoose.Types.ObjectId;
@@ -1148,6 +1155,13 @@ const ExamSchema = new Schema<IExam>(
       required: [true, "Passing marks is required."],
       min: [0, "Passing marks cannot be negative."],
     },
+    questionType: { type: String, enum: ["mcq_single","mcq_multi","fill","code","subjective","mixed"], default: "subjective" },
+    isPublished:  { type: Boolean, default: false },
+    publishedAt:  { type: Date },
+    durationMinutes: { type: Number },
+    instructions: { type: String, trim: true, maxlength: 1000 },
+    showResultsImmediately: { type: Boolean, default: true },
+    allowedViolations: { type: Number, default: 3 },
     results: [ExamResultSchema],
     createdBy: {
       type: Schema.Types.ObjectId,
@@ -2025,3 +2039,106 @@ export const CourseModel = getOrCreateModel<ICourse, Model<ICourse>>(
   "Course",
   CourseSchema
 );
+
+// ── Question Model ────────────────────────────────────────────────────────────
+
+export interface IQuestion extends Document {
+  examId:          mongoose.Types.ObjectId;
+  instituteId:     mongoose.Types.ObjectId;
+  type:            "mcq_single" | "mcq_multi" | "fill" | "code" | "subjective";
+  text:            string;
+  marks:           number;
+  negativeMarks:   number;
+  order:           number;
+  options:         Array<{ id: string; text: string }>;
+  correctOptionIds: string[];
+  correctAnswers:  string[];
+  expectedOutput?: string;
+  language?:       string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const QuestionSchema = new Schema<IQuestion>({
+  examId:      { type: Schema.Types.ObjectId, ref: "Exam",      required: true, index: true },
+  instituteId: { type: Schema.Types.ObjectId, ref: "Institute", required: true, index: true },
+  type:        { type: String, enum: ["mcq_single","mcq_multi","fill","code","subjective"], required: true },
+  text:        { type: String, required: true, trim: true, maxlength: 2000 },
+  marks:       { type: Number, required: true, min: 0.5, default: 1 },
+  negativeMarks: { type: Number, default: 0, min: 0 },
+  order:       { type: Number, required: true, default: 0 },
+  options:     [{ id: { type: String }, text: { type: String } }],
+  correctOptionIds: [{ type: String }],
+  correctAnswers:   [{ type: String }],
+  expectedOutput:   { type: String, trim: true },
+  language:         { type: String, trim: true, default: "any" },
+}, { timestamps: true });
+
+QuestionSchema.index({ examId: 1, order: 1 });
+
+export const QuestionModel = getOrCreateModel<IQuestion, Model<IQuestion>>("Question", QuestionSchema);
+
+// ── ExamAttempt Model ─────────────────────────────────────────────────────────
+
+export interface IExamAttemptAnswer {
+  questionId:   mongoose.Types.ObjectId;
+  answer:       string;
+  marksAwarded: number;
+  isCorrect?:   boolean;
+}
+
+export interface ISuspiciousEvent {
+  type:      "tab_switch" | "fullscreen_exit" | "copy_attempt" | "focus_loss" | "context_menu" | "devtools";
+  timestamp: Date;
+  detail?:   string;
+}
+
+export interface IExamAttempt extends Document {
+  examId:              mongoose.Types.ObjectId;
+  studentId:           mongoose.Types.ObjectId;
+  instituteId:         mongoose.Types.ObjectId;
+  startedAt:           Date;
+  submittedAt?:        Date;
+  isSubmitted:         boolean;
+  autoSubmitted:       boolean;
+  answers:             IExamAttemptAnswer[];
+  totalMarksObtained:  number;
+  percentScore:        number;
+  tabSwitchCount:      number;
+  fullscreenExitCount: number;
+  violationCount:      number;
+  suspiciousEvents:    ISuspiciousEvent[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ExamAttemptSchema = new Schema<IExamAttempt>({
+  examId:      { type: Schema.Types.ObjectId, ref: "Exam",      required: true, index: true },
+  studentId:   { type: Schema.Types.ObjectId, ref: "Student",   required: true, index: true },
+  instituteId: { type: Schema.Types.ObjectId, ref: "Institute", required: true, index: true },
+  startedAt:   { type: Date, default: Date.now, required: true },
+  submittedAt: { type: Date },
+  isSubmitted: { type: Boolean, default: false },
+  autoSubmitted: { type: Boolean, default: false },
+  answers: [{
+    questionId:   { type: Schema.Types.ObjectId, ref: "Question", required: true },
+    answer:       { type: String, default: "" },
+    marksAwarded: { type: Number, default: 0 },
+    isCorrect:    { type: Boolean },
+  }],
+  totalMarksObtained:  { type: Number, default: 0 },
+  percentScore:        { type: Number, default: 0 },
+  tabSwitchCount:      { type: Number, default: 0 },
+  fullscreenExitCount: { type: Number, default: 0 },
+  violationCount:      { type: Number, default: 0 },
+  suspiciousEvents: [{
+    type:      { type: String, enum: ["tab_switch","fullscreen_exit","copy_attempt","focus_loss","context_menu","devtools"], required: true },
+    timestamp: { type: Date, default: Date.now },
+    detail:    { type: String },
+  }],
+}, { timestamps: true });
+
+ExamAttemptSchema.index({ examId: 1, studentId: 1 }, { unique: true });
+
+export const ExamAttemptModel = getOrCreateModel<IExamAttempt, Model<IExamAttempt>>("ExamAttempt", ExamAttemptSchema);
+
