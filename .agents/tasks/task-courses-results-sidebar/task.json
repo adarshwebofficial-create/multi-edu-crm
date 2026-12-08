@@ -1,0 +1,7 @@
+{
+  "task_id": "task-courses-results-sidebar",
+  "task_description": "Split 'Batches & Courses' and 'Tests & Results' into four separate sidebar items. Add a full Course entity (model, API, page). Add a Results analytics page. Update ROLE_NAV and sidebar navigation.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}

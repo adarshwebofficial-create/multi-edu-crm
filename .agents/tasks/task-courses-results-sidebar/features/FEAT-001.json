@@ -1,0 +1,26 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Add Course entity to the backend: ICourse interface + CourseSchema + CourseModel in models.ts, Zod validation schemas in validation.ts, course-service.ts with listCourses/getCourse/createCourse/updateCourse/deleteCourse, and API routes GET+POST /api/courses and GET+PATCH+DELETE /api/courses/[id]. No change to any existing file except models.ts and validation.ts (append-only).",
+  "status": "completed",
+  "steps": [
+    "Step 1 — Append ICourse interface and CourseSchema to lib/server/models.ts (after the BatchModel block, before StudentFee). Fields: instituteId (ObjectId, required, indexed), name (string, required, trim, maxlength 100), code (string, optional, uppercase, trim, maxlength 30), description (string, optional, maxlength 500), subjects ([string], optional array), durationMonths (number, optional), feeAmount (number, default 0), status ('active'|'archived', default 'active'), createdBy (ObjectId), updatedBy (ObjectId), timestamps: true. Add index { instituteId: 1, status: 1 }. Register with getOrCreateModel<ICourse, Model<ICourse>>('Course', CourseSchema).",
+    "Step 2 — Append to lib/server/validation.ts: courseCreateSchema (name required max 100, code optional uppercase max 30, description optional max 500, subjects array of strings default [], durationMonths optional coerce int min 1 max 60, feeAmount coerce number min 0 default 0, status enum active/archived default active), courseUpdateSchema = courseCreateSchema.partial(), courseListQuerySchema (search optional string, status optional enum). Export types CourseCreateInput, CourseUpdateInput, CourseListQuery. NOTE: uppercase transform for code should be done in the service layer (Mongoose handles it via uppercase:true on the schema field), not in Zod to avoid partial-update issues.",
+    "Step 3 — Create lib/server/course-service.ts. Import CourseModel, AuthenticatedContext, withInstituteScope, resolveInstituteId, resolveUserId, ApiError, ensureMongoConnected, mongoose. Define PublicCourse interface: { id: string; name: string; code: string | null; description: string | null; subjects: string[]; durationMonths: number | null; feeAmount: number; status: string; createdAt: string; updatedAt: string }. Define toPublicCourse(doc: any): PublicCourse. Implement: listCourses(ctx, query) — find with instituteScope + name regex if search + status filter, sort {name:1}, lean; getCourse(ctx, id) — validate ObjectId, findOne with instituteScope, 404 if missing; createCourse(ctx, input) — CourseModel.create with resolveInstituteId + input fields + resolveUserId for createdBy/updatedBy, then getCourse; updateCourse(ctx, id, input) — findOneAndUpdate with instituteScope, {$set: {...input, updatedBy}}, {new:true}, return toPublicCourse; deleteCourse(ctx, id) — findOneAndDelete with instituteScope, 404 if missing.",
+    "Step 4 — Create app/api/courses/route.ts. READ_ROLES = institute_owner/admin/counselor/teacher/accountant/super_admin; WRITE_ROLES = institute_owner/admin/super_admin. GET: requireAuthWithOnboarding, role check, parse courseListQuerySchema from URL params, return listCourses(ctx, query). POST: requireAuthWithOnboarding, role check, parse body with courseCreateSchema, return createCourse(ctx, parsed). No plan gating — courses available on all plans.",
+    "Step 5 — Create app/api/courses/[id]/route.ts. Params type: { params: Promise<{ id: string }> } — must await params before destructuring. GET: getCourse(ctx, id). PATCH: parse body with courseUpdateSchema, updateCourse(ctx, id, parsed). DELETE: deleteCourse(ctx, id), return { deleted: true }. All use WRITE_ROLES check for mutation, READ_ROLES for GET."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "CourseModel is registered in models.ts using the same getOrCreateModel pattern as BatchModel",
+    "CourseSchema has compound index { instituteId: 1, status: 1 }",
+    "app/api/courses/route.ts exports GET and POST handlers",
+    "app/api/courses/[id]/route.ts exports GET, PATCH, and DELETE handlers",
+    "No existing files are modified except models.ts and validation.ts (append-only additions)"
+  ],
+  "verification": [
+    "npm run build — must exit 0 with zero TypeScript errors"
+  ],
+  "blocked_reason": null,
+  "findings": "CourseModel registered as 'Course' in models.ts using getOrCreateModel pattern. COURSE_STATUSES = ['active','archived'] exported. PublicCourse interface and toPublicCourse() live in course-service.ts. API routes at /api/courses (GET+POST) and /api/courses/[id] (GET+PATCH+DELETE) — no plan gating. For FEAT-002 (courses page UI): fetch GET /api/courses, POST /api/courses, PATCH /api/courses/:id, DELETE /api/courses/:id. For FEAT-003 (results/exams sidebar split): no model changes needed — ExamModel already exists; just add new sidebar entries and pages. For FEAT-004 (sidebar): add 'Courses' nav item (route /courses) and split 'Tests & Results' into separate items."
+}

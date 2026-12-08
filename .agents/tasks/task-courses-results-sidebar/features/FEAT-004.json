@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "Update sidebar navigation and ROLE_NAV to wire up the four new routes. Split 'Batches & Courses' into 'Batches' + 'Courses' and 'Tests & Results' into 'Tests' + 'Results' in Sidebar.tsx ALL_NAV_ITEMS. Add /courses and /results to ROLE_NAV in lib/auth.tsx. No middleware.ts change needed. Depends on FEAT-001 through FEAT-003 existing (the new hrefs must resolve to real pages for the sidebar links to work correctly at runtime, though the TypeScript build does not validate href existence).",
+  "status": "pending",
+  "steps": [
+    "Step 1 — Edit components/shared/Sidebar.tsx. Add PiChartBar to the react-icons/pi import. Verify PiChartBar exists in react-icons v5 by checking node_modules/react-icons/pi/index.js for 'PiChartBar'. If PiChartBar is not found, use PiPresentationChart instead (also from pi set, confirmed present). The import line to change is: import { PiGauge, PiUsers, PiStudent, PiCalendarBlank, PiCurrencyInr, PiCheckSquare, PiExam, PiChalkboardTeacher, PiChatTeardropDots, PiChartLine, PiGearSix, PiCaretLeft, PiCaretRight, PiSignOut, PiBook, PiMegaphone, PiClockCountdown, PiLockKey } from 'react-icons/pi' — add PiChartBar (or PiPresentationChart) after PiBook.",
+    "Step 2 — In ALL_NAV_ITEMS, replace the single 'Batches & Courses' entry: { label: 'Batches & Courses', href: '/batches', icon: <PiCalendarBlank size={18} /> } with TWO entries in sequence: { label: 'Batches', href: '/batches', icon: <PiCalendarBlank size={18} /> }, { label: 'Courses', href: '/courses', icon: <PiBook size={18} /> }. PiBook is already imported — it was used for Study Material, and can be shared for Courses too since they are distinct nav items.",
+    "Step 3 — In ALL_NAV_ITEMS, replace the single 'Tests & Results' entry (which has requiredFeature: 'examsAndResults') with TWO entries: { label: 'Tests', href: '/exams', icon: <PiExam size={18} />, requiredFeature: 'examsAndResults', recommendedPlan: 'starter', lockDescription: 'Tests module is available from the Starter plan (₹50/mo) and above.' }, { label: 'Results', href: '/results', icon: <PiChartBar size={18} />, requiredFeature: 'examsAndResults', recommendedPlan: 'starter', lockDescription: 'Results & analytics are available from the Starter plan (₹50/mo) and above.' }.",
+    "Step 4 — Verify the final order of ALL_NAV_ITEMS matches this sequence: Dashboard, Follow-ups (section: Admissions), Leads, Students, Batches, Courses, Fees (section: Academic), Attendance, Tests (requiredFeature: examsAndResults), Results (requiredFeature: examsAndResults), Study Material (requiredFeature: studyMaterials), Faculty, Announcements (section: Manage, requiredFeature: announcements), Communication (requiredFeature: whatsAppAlerts), Reports (requiredFeature: reports), Settings.",
+    "Step 5 — Edit lib/auth.tsx ROLE_NAV. Add '/courses' immediately after '/batches' in: super_admin, institute_owner, admin, teacher. Add '/results' immediately after '/exams' in: super_admin, institute_owner, admin, teacher. counselor and accountant remain unchanged. Final teacher array: ['/dashboard', '/students', '/batches', '/courses', '/attendance', '/exams', '/results', '/materials']. Final super_admin/institute_owner/admin arrays: add '/courses' after '/batches' and '/results' after '/exams' in those long arrays."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "ALL_NAV_ITEMS contains exactly 4 items where previously 2 combined items existed: Batches, Courses, Tests, Results",
+    "Courses nav item has href='/courses' and uses PiBook icon",
+    "Results nav item has href='/results', uses PiChartBar (or PiPresentationChart) icon, and has requiredFeature='examsAndResults'",
+    "ROLE_NAV for super_admin, institute_owner, admin, teacher all include both '/courses' and '/results'",
+    "ROLE_NAV for counselor and accountant do NOT include '/courses' or '/results'",
+    "No middleware.ts changes were made"
+  ],
+  "verification": [
+    "npm run build — must exit 0 with zero TypeScript errors"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

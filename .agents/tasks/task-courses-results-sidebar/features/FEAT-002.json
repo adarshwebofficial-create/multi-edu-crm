@@ -1,0 +1,33 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Create app/(dashboard)/courses/page.tsx — the Courses list page. Depends on FEAT-001 (the /api/courses endpoint must exist for the build to type-check the fetch calls). Matches batches/page.tsx styling exactly: same card grid layout, same modal pattern, same loading/empty states.",
+  "status": "completed",
+  "steps": [
+    "Step 1 — Create app/(dashboard)/courses/page.tsx as a 'use client' component. Import: React, useState, useEffect, useCallback; Link from next/link; cn from @/lib/utils; Button from @/components/ui/button; Input from @/components/ui/input; useAuth from @/lib/auth; PiBook, PiPlus, PiMagnifyingGlass, PiX, PiPencilSimple, PiTrash from react-icons/pi.",
+    "Step 2 — Define ApiCourse interface: { id: string; name: string; code: string | null; description: string | null; subjects: string[]; durationMonths: number | null; feeAmount: number; status: 'active' | 'archived'; createdAt: string }.",
+    "Step 3 — Implement state: courses (ApiCourse[]), loading (boolean), search (string), showModal (boolean), editingCourse (ApiCourse | null), saving (boolean), formError (string | null), formData (name, code, description, subjectsText, durationMonths, feeAmount, status).",
+    "Step 4 — fetchCourses: useCallback that calls GET /api/courses?search=... Sets courses state. useEffect with 300ms debounce on search (same pattern as batches page).",
+    "Step 5 — Header section: title 'Courses', subtitle 'Manage your course catalogue and fee structures'. Right side: search Input + 'Add Course' Button (PiPlus). No plan gate — courses are available on all plans.",
+    "Step 6 — Loading state: spinner div. Empty state: PiBook icon, 'No courses found', 'Create your first course to manage fee structures and subject catalogues.', Add Course button.",
+    "Step 7 — Card grid (grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4). Each card: course name (font-heading font-600 text-sm), code badge (badge badge-info text-[10px]) if present, status badge (badge-success for active, badge-neutral for archived), subjects as comma-joined text (or 'No subjects' in muted color), duration if present ('{n} months'), fee (₹{feeAmount.toLocaleString('en-IN')} or '—' if 0). Card bottom border-top + 'Edit' button that opens the edit modal.",
+    "Step 8 — Single create/edit modal controlled by showModal + editingCourse. When editingCourse is null, it is a create modal; when set, it is an edit modal. Form fields: Course Name (required), Code, Description (textarea), Subjects (text input, placeholder 'e.g. Physics, Chemistry, Maths' — comma-separated), Duration in months (number), Fee Amount ₹ (number), Status (select: active/archived, only shown when editing). On open for edit: pre-populate formData from editingCourse, convert subjects array back to comma-joined string for subjectsText field.",
+    "Step 9 — handleSave: POST to /api/courses for create, PATCH to /api/courses/${editingCourse.id} for edit. Body: { name, code, description, subjects: subjectsText.split(',').map(s=>s.trim()).filter(Boolean), durationMonths: parseInt(durationMonths)||undefined, feeAmount: parseFloat(feeAmount)||0, status }. On success: close modal, reset form, fetchCourses().",
+    "Step 10 — handleDelete: only available in edit modal. DELETE /api/courses/${editingCourse.id} after confirm('Delete this course?'). On success: close modal, fetchCourses().",
+    "Step 11 — Client-side search: courses are fetched server-side with ?search= param. The search input debounce triggers fetchCourses, which passes the search term to the API (same approach as batches page — not client-side filter, server-side filter)."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "Page renders at /courses within the dashboard layout",
+    "Card grid displays name, code badge, subjects, duration, fee, status badge",
+    "Create modal posts to /api/courses",
+    "Edit modal patches /api/courses/:id and shows delete button",
+    "Delete button calls DELETE /api/courses/:id after confirmation",
+    "Search input triggers re-fetch with search param"
+  ],
+  "verification": [
+    "npm run build — must exit 0 with zero TypeScript errors"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}
