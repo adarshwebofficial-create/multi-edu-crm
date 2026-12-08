@@ -719,7 +719,7 @@ function SubscribePageInner() {
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1E40AF] opacity-60" />
                           <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-[#1E40AF]" />
                         </span>
-                        <span><strong className="font-heading font-700">Verifying payment…</strong> You&apos;ll be notified here the moment it&apos;s approved.</span>
+                        <span><strong className="font-heading font-700">Verifying payment…</strong> Our team will confirm within 1–2 hours. You will receive a confirmation email at your registered email address once approved.</span>
                       </div>
                     )}
                     {utrSuccessMsg && pollStatus === "idle" && (

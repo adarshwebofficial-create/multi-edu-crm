@@ -45,6 +45,6 @@ export async function openCashfreePopupCheckout(params: {
   const cf = window.Cashfree({ mode: params.mode });
   return cf.checkout({
     paymentSessionId: params.paymentSessionId,
-    redirectTarget: "_modal",
+    redirectTarget: "_self",   // full-page redirect — avoids iframe CSP issues
   });
 }
