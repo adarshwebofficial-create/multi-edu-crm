@@ -22,9 +22,6 @@ import {
   PiWarningCircle,
   PiArrowLeft,
   PiCaretDown,
-  PiQrCode,
-  PiDeviceMobile,
-  PiArrowSquareOut,
 } from "react-icons/pi";
 
 const PAID_PLAN_IDS: PlanId[] = ["starter", "growth", "enterprise"];
@@ -40,14 +37,7 @@ const FREE_TRIAL_CARD_HIGHLIGHTS = [
   "150 MB Study Material Storage",
 ];
 
-type PayMethod = "upi_app" | "qr" | "upi_id";
 
-const UPI_APPS = [
-  { label: "Google Pay", scheme: "tez://pay", color: "#1A73E8" },
-  { label: "PhonePe", scheme: "phonepe://pay", color: "#5F259F" },
-  { label: "Paytm", scheme: "paytmmp://pay", color: "#00BAF2" },
-  { label: "BHIM UPI", scheme: "upi://pay", color: "#095797" },
-] as const;
 
 function isPaidPlanId(value: string | null): value is PlanId {
   return !!value && (PAID_PLAN_IDS as string[]).includes(value);
@@ -75,11 +65,6 @@ function SubscribePageInner() {
   const [trialUsed, setTrialUsed] = useState(false);
 
   // Payment states
-  const [upiConfig, setUpiConfig] = useState<{ upiId: string; payeeName: string; notePrefix: string }>({
-    upiId: "expecto@upi",
-    payeeName: "Expecto EduCRM",
-    notePrefix: "ExpectoCRM",
-  });
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [discountCodeInput, setDiscountCodeInput] = useState("");
   const [appliedDiscount, setAppliedDiscount] = useState<{
@@ -107,10 +92,6 @@ function SubscribePageInner() {
   const [cashfreeStatusMsg, setCashfreeStatusMsg] = useState<string | null>(null);
   const [cashfreeErrorMsg, setCashfreeErrorMsg] = useState<string | null>(null);
 
-  // New payment method state
-  const [payMethod, setPayMethod] = useState<PayMethod>("upi_app");
-  const [upiAppLaunched, setUpiAppLaunched] = useState<string | null>(null); // app label e.g. "Google Pay"
-  const [upiAppReturnMsg, setUpiAppReturnMsg] = useState<string | null>(null);
   const [manualUtrOpen, setManualUtrOpen] = useState(false);
   const [statusChecked, setStatusChecked] = useState(false); // guards one-time on-mount status call
 
@@ -152,7 +133,7 @@ function SubscribePageInner() {
         clearTimeout(timeout);
         const json = await res.json();
         if (json.success && json.data?.upiConfig) {
-          setUpiConfig(json.data.upiConfig);
+          // upiConfig kept for potential future use
         }
         if (json.success && json.data?.cashfreeEnabled) {
           setCashfreeEnabled(true);
@@ -220,7 +201,7 @@ function SubscribePageInner() {
   }, [hydrated, authLoading, user, router]);
 
   // On-mount status check: once hydrated + user available, fetch current status
-  // to redirect if already approved, arm polling if pending, or restore UPI app launch state.
+  // to redirect if already approved or resume polling if pending.
   useEffect(() => {
     if (!hydrated || !user || statusChecked) return;
     setStatusChecked(true);
@@ -232,47 +213,11 @@ function SubscribePageInner() {
         if (res.ok && json?.success && data) {
           if (data.status === "approved" && data.subscriptionStatus === "active") {
             await refresh();
-            sessionStorage.removeItem("upi_launched");
             router.replace("/dashboard");
           } else if (data.status === "pending") {
             setUtrSuccessMsg((prev) => prev ?? "Payment submitted — verifying…");
-            // Also restore upi_launched from sessionStorage if present and fresh
-            if (typeof window !== "undefined") {
-              try {
-                const stored = sessionStorage.getItem("upi_launched");
-                if (stored) {
-                  const parsed = JSON.parse(stored);
-                  if (
-                    parsed?.timestamp &&
-                    Date.now() - parsed.timestamp < 30 * 60 * 1000
-                  ) {
-                    setUpiAppLaunched(parsed.app ?? "UPI App");
-                  }
-                }
-              } catch {
-                // ignore corrupt sessionStorage entry
-              }
-            }
           } else if (data.status === "rejected") {
             setRejectionReason(data.rejectionReason || null);
-          } else if (data.status === "none") {
-            // Restore upi_launched if present and fresh (user might have been redirected back)
-            if (typeof window !== "undefined") {
-              try {
-                const stored = sessionStorage.getItem("upi_launched");
-                if (stored) {
-                  const parsed = JSON.parse(stored);
-                  if (
-                    parsed?.timestamp &&
-                    Date.now() - parsed.timestamp < 30 * 60 * 1000
-                  ) {
-                    setUpiAppLaunched(parsed.app ?? "UPI App");
-                  }
-                }
-              } catch {
-                // ignore corrupt sessionStorage entry
-              }
-            }
           }
         }
       } catch {
@@ -280,41 +225,6 @@ function SubscribePageInner() {
       }
     })();
   }, [hydrated, user, statusChecked, refresh, router]);
-
-  // Visibility/focus listener: when user returns from UPI app, check status once
-  useEffect(() => {
-    if (!upiAppLaunched || !user) return;
-    async function checkNow() {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const res = await fetch("/api/subscription/status");
-        const json = await res.json();
-        const data = json?.data;
-        if (res.ok && data && data.status === "approved" && data.subscriptionStatus === "active") {
-          await refresh();
-          sessionStorage.removeItem("upi_launched");
-          router.replace("/dashboard");
-          return;
-        }
-        // Not approved yet — start polling + show nudge
-        setUtrSuccessMsg((prev) => prev ?? "Payment submitted — verifying…");
-        setUpiAppReturnMsg(
-          "Back already? Your payment may still be processing. We're checking automatically…"
-        );
-        setManualUtrOpen(true);
-      } catch {
-        // retry on next visibility change
-      }
-    }
-    document.addEventListener("visibilitychange", checkNow);
-    window.addEventListener("focus", checkNow);
-    // Run immediately in case user already returned before listener attached
-    checkNow();
-    return () => {
-      document.removeEventListener("visibilitychange", checkNow);
-      window.removeEventListener("focus", checkNow);
-    };
-  }, [upiAppLaunched, user, refresh, router]);
 
   // ── UTR verification polling (PART 2, risk R3) ──
   // While a UTR submission is pending, poll /api/subscription/status every
@@ -344,7 +254,6 @@ function SubscribePageInner() {
           setTimeout(() => {
             if (!navigated) {
               navigated = true;
-              sessionStorage.removeItem("upi_launched");
               router.replace("/dashboard");
             }
           }, 2000);
@@ -382,52 +291,11 @@ function SubscribePageInner() {
     setDiscountError(null);
   }, [selectedPlan, billingCycle]);
 
-  // Generate UPI payment URI
-  const txnNote = `${upiConfig.notePrefix}-${user?.instituteSlug || "COACHING"}-${selectedPlan}`;
-  const upiUri = `upi://pay?pa=${encodeURIComponent(upiConfig.upiId)}&pn=${encodeURIComponent(
-    upiConfig.payeeName
-  )}&am=${finalAmount}&cu=INR&tn=${encodeURIComponent(txnNote)}`;
-
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent(
-    upiUri
-  )}`;
-
-  function buildAppUri(scheme: string) {
-    const q =
-      `pa=${encodeURIComponent(upiConfig.upiId)}&pn=${encodeURIComponent(upiConfig.payeeName)}` +
-      `&am=${finalAmount}&cu=INR&tn=${encodeURIComponent(txnNote)}`;
-    return `${scheme}?${q}`;
-  }
-
-  function handleCopyUpi() {
-    navigator.clipboard.writeText(upiConfig.upiId);
-    setCopiedUpi(true);
-    setTimeout(() => setCopiedUpi(false), 2000);
-  }
-
-  function handleLaunchUpiApp(appLabel: string) {
-    setUpiAppLaunched(appLabel);
-    setUpiAppReturnMsg(null);
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem(
-        "upi_launched",
-        JSON.stringify({
-          plan: selectedPlan,
-          cycle: billingCycle,
-          app: appLabel,
-          timestamp: Date.now(),
-        })
-      );
-    }
-  }
-
   function goToPayment() {
-    sessionStorage.removeItem("upi_launched");
     router.push(`/subscribe?plan=${selectedPlan}&cycle=${billingCycle}`);
   }
 
   function changePlan() {
-    sessionStorage.removeItem("upi_launched");
     router.push("/subscribe");
   }
 
@@ -706,214 +574,9 @@ function SubscribePageInner() {
               </div>
             )}
 
-            {/* Divider */}
-            <div className="relative flex items-center gap-3">
-              <div className="flex-1 h-px bg-[#E2E8F0]" />
-              <span className="text-[11px] font-heading font-600 text-[#94A3B8] uppercase tracking-wider whitespace-nowrap">
-                or pay via UPI (Manual)
-              </span>
-              <div className="flex-1 h-px bg-[#E2E8F0]" />
-            </div>
-
-            {/* 3 & 4. UPI section card */}
-            <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] p-6 space-y-5">
+            {/* Discount Code */}
+            <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] p-6 space-y-4">
               <div>
-                <h2 className="font-heading font-800 text-lg text-[#0F172A] tracking-tight">
-                  {cashfreeEnabled ? "Pay via Direct UPI" : "Pay via Direct UPI (No Gateway Charges)"}
-                </h2>
-                <p className="text-xs text-[#64748B] mt-1">
-                  Pay ₹{finalAmount} directly — zero extra transaction fee.
-                </p>
-              </div>
-
-              {/* Rejection banner from on-mount status check (before polling starts) */}
-              {!utrSuccessMsg && rejectionReason && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 space-y-2">
-                  <div className="flex items-start gap-2">
-                    <PiXCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="font-heading font-700">Previous payment not verified.</strong>{" "}
-                      {rejectionReason}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setRejectionReason(null)}
-                    className="inline-flex items-center gap-1.5 font-heading font-700 text-[#1E40AF] hover:text-[#1E3A8A] transition-colors"
-                  >
-                    <PiArrowLeft size={13} />
-                    Try a different payment method
-                  </button>
-                </div>
-              )}
-
-              {/* Payment method pill tabs */}
-              <div role="tablist" className="flex gap-2 flex-wrap">
-                {(["upi_app", "qr", "upi_id"] as const).map((m) => (
-                  <button
-                    key={m}
-                    role="tab"
-                    aria-selected={payMethod === m}
-                    type="button"
-                    onClick={() => setPayMethod(m)}
-                    className={cn(
-                      "px-4 py-2 rounded-full text-xs font-heading font-700 transition-all border",
-                      payMethod === m
-                        ? "bg-[#1E40AF] text-white border-[#1E40AF] shadow-sm"
-                        : "bg-white text-[#475569] border-[#CBD5E1] hover:border-[#94A3B8]"
-                    )}
-                  >
-                    {m === "upi_app" ? (
-                      <span className="flex items-center gap-1.5">
-                        <PiDeviceMobile size={14} />
-                        UPI App
-                      </span>
-                    ) : m === "qr" ? (
-                      <span className="flex items-center gap-1.5">
-                        <PiQrCode size={14} />
-                        Scan QR
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1.5">
-                        <PiCopy size={14} />
-                        UPI ID
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              {/* UPI App tab */}
-              {payMethod === "upi_app" && (
-                <div className="space-y-4">
-                  <p className="text-xs text-[#64748B]">
-                    Tap your UPI app — ₹{finalAmount} is pre-filled automatically.
-                  </p>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {UPI_APPS.map((app) => (
-                      <a
-                        key={app.label}
-                        href={buildAppUri(app.scheme)}
-                        onClick={() => handleLaunchUpiApp(app.label)}
-                        className="flex flex-col items-center gap-2 p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl hover:border-[#94A3B8] hover:shadow-sm transition-all group text-center"
-                      >
-                        {/* Logo circle with colored background + initial fallback */}
-                        <div
-                          className="w-12 h-12 rounded-full flex items-center justify-center text-white font-heading font-800 text-lg shadow-sm"
-                          style={{ backgroundColor: app.color }}
-                        >
-                          {app.label[0]}
-                        </div>
-                        <div>
-                          <p className="text-xs font-heading font-700 text-[#0F172A] group-hover:text-[#1E40AF] transition-colors leading-tight">
-                            {app.label}
-                          </p>
-                          <p className="text-[10px] text-[#64748B] mt-0.5">Pay ₹{finalAmount}</p>
-                        </div>
-                      </a>
-                    ))}
-                  </div>
-
-                  {upiAppLaunched && !upiAppReturnMsg && (
-                    <div className="p-3 bg-[#EFF6FF] border border-[#93C5FD] rounded-xl text-xs text-[#1E3A8A] flex items-start gap-2.5">
-                      <PiArrowSquareOut size={15} className="text-[#1E40AF] flex-shrink-0 mt-0.5" />
-                      <span>
-                        <strong className="font-heading font-700">Opened {upiAppLaunched}.</strong>{" "}
-                        Complete the payment there, then return here — we&apos;ll detect it automatically.
-                      </span>
-                    </div>
-                  )}
-
-                  {upiAppReturnMsg && (
-                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2.5">
-                      <span className="relative flex h-3.5 w-3.5 flex-shrink-0 mt-0.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60" />
-                        <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-500" />
-                      </span>
-                      <span>{upiAppReturnMsg}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* QR tab */}
-              {payMethod === "qr" && (
-                <div className="flex flex-col items-center text-center space-y-4 py-2">
-                  <div className="w-56 h-56 bg-white p-3 border border-[#CBD5E1] rounded-2xl shadow-sm flex items-center justify-center">
-                    <img src={qrImageUrl} alt="UPI QR Code" className="w-full h-full object-contain" />
-                  </div>
-                  <p className="text-xs text-[#64748B]">
-                    Scan with Google Pay, PhonePe, Paytm, or CRED
-                  </p>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-[#64748B]">UPI ID:</span>
-                    <span className="font-mono font-bold text-[#0F172A]">{upiConfig.upiId}</span>
-                    <button
-                      type="button"
-                      onClick={handleCopyUpi}
-                      className="inline-flex items-center gap-1 text-[#1E40AF] hover:underline font-heading font-600"
-                    >
-                      <PiCopy size={13} />
-                      {copiedUpi ? "Copied!" : "Copy"}
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-[#94A3B8] max-w-xs">
-                    After scanning and completing the payment, use the &quot;I&apos;ve paid — Enter UTR&quot; section below to confirm.
-                  </p>
-                </div>
-              )}
-
-              {/* UPI ID tab */}
-              {payMethod === "upi_id" && (
-                <div className="space-y-4 py-2">
-                  <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span className="font-mono text-xl font-800 text-[#0F172A] tracking-tight">
-                      {upiConfig.upiId}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopyUpi}
-                      className={cn(
-                        "inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-xs font-heading font-700 border transition-all",
-                        copiedUpi
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                          : "bg-white border-[#CBD5E1] text-[#1E40AF] hover:border-[#1E40AF]"
-                      )}
-                    >
-                      {copiedUpi ? (
-                        <>
-                          <PiCheckCircle size={14} /> Copied!
-                        </>
-                      ) : (
-                        <>
-                          <PiCopy size={14} /> Copy UPI ID
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <ol className="space-y-2 text-xs text-[#64748B]">
-                    <li className="flex items-start gap-2.5">
-                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">1</span>
-                      <span>Open any UPI app — Google Pay, PhonePe, Paytm, BHIM, or CRED.</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">2</span>
-                      <span>Tap &quot;Send Money&quot; or &quot;Pay&quot; and paste the UPI ID above.</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">3</span>
-                      <span>Enter ₹{finalAmount} as the amount, then confirm with your UPI PIN.</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">4</span>
-                      <span>Copy the 12-digit UTR from your payment receipt and submit it below.</span>
-                    </li>
-                  </ol>
-                </div>
-              )}
-
-              {/* 5. Discount Code — always visible, below tabs */}
-              <div className="pt-2 border-t border-[#F1F5F9]">
                 <label className="block text-xs font-heading font-700 uppercase tracking-wide text-[#475569] mb-1.5">
                   Have a Referral / Discount Code?
                 </label>
@@ -939,7 +602,6 @@ function SubscribePageInner() {
                     {verifyingCode ? <PiSpinner size={14} className="animate-spin" /> : "Apply"}
                   </Button>
                 </form>
-
                 {appliedDiscount && (
                   <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                     <div className="flex items-start gap-2.5">
@@ -961,20 +623,14 @@ function SubscribePageInner() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setAppliedDiscount(null);
-                        setDiscountCodeInput("");
-                        setDiscountError(null);
-                      }}
+                      onClick={() => { setAppliedDiscount(null); setDiscountCodeInput(""); setDiscountError(null); }}
                       className="flex-shrink-0 rounded-md p-1 text-emerald-500 transition-colors hover:bg-emerald-100 hover:text-emerald-700"
-                      title="Remove discount"
                       aria-label="Remove discount code"
                     >
                       <PiX size={15} />
                     </button>
                   </div>
                 )}
-
                 {discountError && (
                   <div className="mt-2 flex items-center gap-1.5 text-xs text-[#DC2626] font-medium">
                     <PiWarningCircle size={13} className="flex-shrink-0" />
@@ -983,129 +639,19 @@ function SubscribePageInner() {
                 )}
               </div>
 
-              {/* 6. Collapsible UTR section */}
-              <div className="border border-[#CBD5E1] rounded-xl bg-white overflow-hidden">
-                <button
-                  type="button"
-                  aria-expanded={manualUtrOpen}
-                  onClick={() => setManualUtrOpen((o) => !o)}
-                  className="w-full flex items-center justify-between px-5 py-3.5 text-left hover:bg-[#F8FAFC] transition-colors"
-                >
-                  <span className="font-heading font-700 text-sm text-[#0F172A]">
-                    Already paid? Enter UTR to confirm
-                  </span>
-                  <PiCaretDown
-                    size={16}
-                    className={cn(
-                      "text-[#64748B] transition-transform duration-200",
-                      manualUtrOpen && "rotate-180"
-                    )}
-                  />
-                </button>
-
-                {manualUtrOpen && (
-                  <div className="px-5 pb-5 space-y-4 border-t border-[#F1F5F9]">
-                    <ol className="space-y-2 text-xs text-[#64748B] pt-4">
-                      <li className="flex items-start gap-2.5">
-                        <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">1</span>
-                        <span>Pay ₹{finalAmount} to the UPI ID or QR code above from any UPI app.</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">2</span>
-                        <span>Copy the 12-digit UTR / Reference ID from your payment receipt.</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">3</span>
-                        <span>Submit it below — our team verifies within 15–30 minutes and your plan activates.</span>
-                      </li>
-                    </ol>
-
-                    <form onSubmit={handleSubmitUtr} className="space-y-3">
-                      <div className="flex flex-col sm:flex-row gap-3">
-                        <input
-                          type="text"
-                          required
-                          inputMode="numeric"
-                          pattern="\d{12}"
-                          maxLength={12}
-                          placeholder="Enter 12-digit UTR (e.g. 425619873412)"
-                          value={utrNumber}
-                          onChange={(e) => setUtrNumber(e.target.value.replace(/\D/g, "").slice(0, 12))}
-                          className="flex-1 h-11 px-3.5 text-xs font-mono bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl focus:outline-none focus:border-[#1E40AF]"
-                        />
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          size="md"
-                          disabled={submittingUtr || utrNumber.trim().length !== 12}
-                          className="h-11 px-6 text-xs font-heading font-700 bg-[#0F172A] hover:bg-[#1E293B] text-white"
-                        >
-                          {submittingUtr ? <PiSpinner size={16} className="animate-spin" /> : "Submit Payment Proof"}
-                        </Button>
-                      </div>
-
-                      {/* 7. Status banners — unchanged */}
-                      {utrSuccessMsg && pollStatus === "pending" && (
-                        <div className="p-3 bg-[#EFF6FF] border border-[#93C5FD] rounded-xl text-xs text-[#1E3A8A] flex items-start gap-2.5">
-                          <span className="relative flex h-3.5 w-3.5 flex-shrink-0 mt-0.5">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1E40AF] opacity-60" />
-                            <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-[#1E40AF]" />
-                          </span>
-                          <span>
-                            <strong className="font-heading font-700">Verifying payment…</strong>{" "}
-                            We&apos;re confirming your UTR with our bank statement — you&apos;ll be notified here the moment it&apos;s approved.
-                          </span>
-                        </div>
-                      )}
-                      {utrSuccessMsg && pollStatus === "idle" && (
-                        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
-                          <PiCheckCircle size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
-                          <span>{utrSuccessMsg}</span>
-                        </div>
-                      )}
-                      {pollStatus === "approved" && (
-                        <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
-                          <PiCheckCircle size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
-                          <span>
-                            <strong className="font-heading font-700">Payment approved!</strong> Your plan is now active.
-                            Redirecting to your dashboard…
-                          </span>
-                        </div>
-                      )}
-                      {pollStatus === "rejected" && (
-                        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 space-y-2">
-                          <div className="flex items-start gap-2">
-                            <PiXCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
-                            <span>
-                              <strong className="font-heading font-700">Payment not verified.</strong>{" "}
-                              {rejectionReason || "Your UTR / transaction reference could not be verified in our bank statement."}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUtrSuccessMsg(null);
-                              setPollStatus("idle");
-                              setRejectionReason(null);
-                              setUtrNumber("");
-                            }}
-                            className="inline-flex items-center gap-1.5 font-heading font-700 text-[#1E40AF] hover:text-[#1E3A8A] transition-colors"
-                          >
-                            <PiArrowLeft size={13} />
-                            Choose a different way to pay
-                          </button>
-                        </div>
-                      )}
-                      {utrErrorMsg && pollStatus !== "rejected" && (
-                        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
-                          <PiXCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
-                          <span>{utrErrorMsg}</span>
-                        </div>
-                      )}
-                    </form>
-                  </div>
-                )}
-              </div>
+              {/* Status banners */}
+              {rejectionReason && !utrSuccessMsg && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
+                  <PiXCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
+                  <span><strong className="font-heading font-700">Previous payment not verified.</strong> {rejectionReason}</span>
+                </div>
+              )}
+              {pollStatus === "approved" && (
+                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
+                  <PiCheckCircle size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+                  <span><strong className="font-heading font-700">Payment approved!</strong> Your plan is now active. Redirecting to your dashboard…</span>
+                </div>
+              )}
             </div>
 
             {/* 8. Free trial link (only when trial unused) */}
