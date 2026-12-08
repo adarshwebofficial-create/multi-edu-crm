@@ -9,7 +9,6 @@ import {
 } from "react-icons/pi";
 import { branches } from "@/lib/data/mock";
 import { useAuth } from "@/lib/auth";
-import { hasPlanFeature } from "@/lib/plans";
 import { timeAgo, SEVERITY_STYLES } from "@/lib/notification-ui";
 
 interface PersistedNotification {
@@ -171,13 +170,7 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
               "shadow-[0_1px_2px_rgba(0,0,0,0.03)] select-none"
             )}
           >
-            {user?.instituteLogo &&
-            hasPlanFeature(
-              user?.subscriptionPlan,
-              user?.subscriptionStatus,
-              user?.subscriptionExpiresAt,
-              "customLogoOnReceipts"
-            ) ? (
+            {user?.instituteLogo ? (
               <img
                 src={user.instituteLogo}
                 alt={user.instituteName || "Institute Logo"}
@@ -189,9 +182,27 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
               </span>
             )}
             <span className="max-w-[140px] truncate">{user?.instituteName || "Main Campus"}</span>
-            <span className="text-[9.5px] font-mono font-600 uppercase px-1.5 py-0.5 bg-[#007AFF]/10 text-[#007AFF] rounded-md">
-              Main
-            </span>
+            {(() => {
+              let planLabel = "Trial";
+              let bgClass = "bg-amber-100";
+              let textClass = "text-amber-700";
+              const plan = user?.subscriptionPlan;
+              const status = user?.subscriptionStatus;
+              if (status === "trial" || !plan || plan === "free_trial") {
+                planLabel = "Trial"; bgClass = "bg-amber-100"; textClass = "text-amber-700";
+              } else if (plan === "starter") {
+                planLabel = "Starter"; bgClass = "bg-blue-100"; textClass = "text-blue-700";
+              } else if (plan === "growth") {
+                planLabel = "Growth"; bgClass = "bg-emerald-100"; textClass = "text-emerald-700";
+              } else if (plan === "enterprise") {
+                planLabel = "Pro"; bgClass = "bg-purple-100"; textClass = "text-purple-700";
+              }
+              return (
+                <span className={`text-[9.5px] font-mono font-600 uppercase px-1.5 py-0.5 rounded-md ${bgClass} ${textClass}`}>
+                  {planLabel}
+                </span>
+              );
+            })()}
           </div>
         </div>
 

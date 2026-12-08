@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { AuthenticatedContext } from "./auth";
-import { StudentModel, BatchModel, AttendanceModel, StudentFeeModel, ExamModel } from "./models";
+import { StudentModel, BatchModel, AttendanceModel, StudentFeeModel, ExamModel, InstituteModel } from "./models";
 import { withInstituteScope } from "./tenant";
 import { ApiError } from "./errors";
 import { ensureMongoConnected } from "./db";
@@ -156,6 +156,9 @@ export async function getPortalFees(ctx: AuthenticatedContext) {
     withInstituteScope(ctx, { studentId: student._id })
   ).populate("studentId", "firstName lastName admissionNumber").lean().exec();
   if (!ledger) return null;
+
+  const institute = await InstituteModel.findById(ctx.institute._id).lean().exec() as any;
+
   return {
     id: ledger._id.toString(),
     totalAmount: ledger.netPayable,
@@ -176,6 +179,10 @@ export async function getPortalFees(ctx: AuthenticatedContext) {
       paymentMode: p.paymentMode,
       paidDate: new Date(p.paidDate).toISOString(),
     })),
+    institute: {
+      name: institute?.name || "",
+      logoUrl: institute?.logoUrl || "",
+    },
   };
 }
 

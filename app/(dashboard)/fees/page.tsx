@@ -9,7 +9,7 @@ import { getPlanConfig, hasPlanFeature } from "@/lib/plans";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
 import {
   PiCurrencyInr, PiWhatsappLogo, PiCheckCircle, PiWarning,
-  PiPlus, PiReceipt, PiX, PiPrinter, PiClockCountdown,
+  PiPlus, PiReceipt, PiX, PiClockCountdown,
   PiMagnifyingGlass, PiDownloadSimple, PiLockKey,
 } from "react-icons/pi";
 
@@ -600,14 +600,21 @@ export default function FeesPage() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs">
           <div className="fixed inset-0" onClick={() => setViewReceipt(null)} />
           <div className="relative z-10 bg-white border border-[var(--color-hairline)] rounded-[var(--radius-lg)] w-full max-w-[500px] shadow-2xl overflow-hidden">
-            <div className="p-6 border-b border-[var(--color-hairline)] text-center relative bg-[var(--color-canvas)]">
+            <div className="p-6 border-b border-[var(--color-hairline)] text-center relative bg-gradient-to-b from-[#1e40af]/5 to-[var(--color-canvas)] border-t-4 border-t-[#1e40af]">
               <button
                 onClick={() => setViewReceipt(null)}
                 className="absolute top-4 right-4 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
               >
                 <PiX size={18} />
               </button>
-              <h2 className="font-heading font-700 text-lg text-[var(--color-ink)]">Expecto Academy</h2>
+              {user?.instituteLogo && (
+                <img
+                  src={user.instituteLogo}
+                  alt={user.instituteName || "Institute"}
+                  className="w-10 h-10 mx-auto mb-2 rounded-lg object-contain border border-black/[0.07] shadow-sm"
+                />
+              )}
+              <h2 className="font-heading font-700 text-lg text-[var(--color-ink)]">{user?.instituteName || "Institute"}</h2>
               <p className="text-xs text-[var(--color-ink-muted)]">Official Fee Payment Receipt</p>
               <div className="inline-block mt-2 font-mono text-xs px-2.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-hairline)] text-[var(--color-gold-text)] font-600">
                 {viewReceipt.receipt.receiptNumber}
@@ -655,14 +662,6 @@ export default function FeesPage() {
 
             <div className="p-4 border-t border-[var(--color-hairline)] flex gap-2">
               <Button
-                variant="primary"
-                size="md"
-                className="flex-1 flex items-center justify-center gap-1.5"
-                onClick={() => window.print()}
-              >
-                <PiPrinter size={15} /> Print Receipt
-              </Button>
-              <Button
                 variant="secondary"
                 size="md"
                 className="flex items-center justify-center gap-1.5"
@@ -672,43 +671,46 @@ export default function FeesPage() {
                     const data = await res.json();
                     if (data.success && data.data) {
                       const receipt = data.data;
+                      const lastPmt = receipt.payments[receipt.payments.length - 1];
                       const receiptHtml = `
                         <html><head><style>
-                          body{font-family:'Segoe UI',sans-serif;padding:40px;color:#1a1a1a}
+                          body{font-family:'Segoe UI',sans-serif;padding:40px;color:#1a1a1a;border-top:3px solid #1e40af}
                           .header{text-align:center;border-bottom:2px solid #1e40af;padding-bottom:16px;margin-bottom:20px}
+                          .header img{width:48px;height:48px;object-fit:contain;margin:0 auto 8px;display:block;border-radius:8px}
                           .header h1{font-size:22px;color:#1e40af;margin:0}
                           .header p{font-size:11px;color:#666;margin:4px 0 0}
                           .receipt-no{text-align:center;margin:12px 0}
                           .receipt-no span{background:#f1f5f9;padding:4px 12px;border-radius:4px;font-family:monospace;font-size:12px;color:#1e40af;border:1px solid #e2e8f0}
                           .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e5e7eb;font-size:12px}
                           .row .label{color:#666}.row .value{font-weight:600}
-                          .total{text-align:center;background:#f0fdf4;padding:12px;border-radius:6px;margin:16px 0;border:1px solid #bbf7d0}
-                          .total .amount{font-size:24px;font-weight:700;color:#16a34a}
+                          .total{text-align:center;background:linear-gradient(135deg,#f0fdf4,#dcfce7);padding:16px;border-radius:8px;margin:16px 0;border:1px solid #bbf7d0;box-shadow:0 1px 4px rgba(22,163,74,0.1)}
+                          .total .amount{font-size:28px;font-weight:700;color:#16a34a}
                           .footer{text-align:center;font-size:10px;color:#999;margin-top:20px;border-top:1px solid #e5e7eb;padding-top:12px}
                           @media print{body{padding:20px}}
                         </style></head><body>
                           <div class="header">
+                            ${receipt.institute.logoUrl ? `<img src='${receipt.institute.logoUrl}' alt='${receipt.institute.name}' />` : ''}
                             <h1>${receipt.institute.name}</h1>
                             <p>${receipt.institute.address || ''}</p>
                             <p>${receipt.institute.phone || ''}</p>
                           </div>
-                          <div class="receipt-no"><span>${receipt.payments[receipt.payments.length - 1]?.receiptNumber || 'N/A'}</span></div>
+                          <div class="receipt-no"><span>${lastPmt?.receiptNumber || 'N/A'}</span></div>
                           <div class="row"><span class="label">Student Name</span><span class="value">${receipt.student.name}</span></div>
                           <div class="row"><span class="label">Admission No.</span><span class="value" style="font-family:monospace">${receipt.student.admissionNumber}</span></div>
                           <div class="row"><span class="label">Phone</span><span class="value">${receipt.student.phone}</span></div>
-                          <div class="row"><span class="label">Payment Date</span><span class="value">${new Date(receipt.payments[receipt.payments.length - 1]?.paidDate).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div>
-                          <div class="row"><span class="label">Payment Mode</span><span class="value">${(receipt.payments[receipt.payments.length - 1]?.paymentMode || '').toUpperCase()}</span></div>
-                          <div class="total"><p style="margin:0;font-size:12px;color:#166534">Amount Paid</p><div class="amount">₹${receipt.payments[receipt.payments.length - 1]?.amount?.toLocaleString('en-IN') || '0'}</div></div>
-                          <div class="row"><span class="label">Total Fee</span><span class="value">₹${receipt.fee.netPayable.toLocaleString('en-IN')}</span></div>
-                          <div class="row"><span class="label">Total Paid</span><span class="value">₹${receipt.fee.paidAmount.toLocaleString('en-IN')}</span></div>
-                          <div class="row"><span class="label">Balance Due</span><span class="value">₹${receipt.fee.dueAmount.toLocaleString('en-IN')}</span></div>
+                          <div class="row"><span class="label">Payment Date</span><span class="value">${new Date(lastPmt?.paidDate).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div>
+                          <div class="row"><span class="label">Payment Mode</span><span class="value">${(lastPmt?.paymentMode || '').toUpperCase()}</span></div>
+                          <div class="total"><p style="margin:0 0 4px;font-size:12px;color:#166534;font-weight:600">Amount Paid</p><div class="amount">&#8377;${lastPmt?.amount?.toLocaleString('en-IN') || '0'}</div></div>
+                          <div class="row"><span class="label">Total Fee</span><span class="value">&#8377;${receipt.fee.netPayable.toLocaleString('en-IN')}</span></div>
+                          <div class="row"><span class="label">Total Paid</span><span class="value">&#8377;${receipt.fee.paidAmount.toLocaleString('en-IN')}</span></div>
+                          <div class="row"><span class="label">Balance Due</span><span class="value">&#8377;${receipt.fee.dueAmount.toLocaleString('en-IN')}</span></div>
                           <div class="footer">This is a computer-generated receipt. | ${receipt.institute.name} | Generated: ${new Date(receipt.generatedAt).toLocaleString('en-IN')}</div>
                         </body></html>`;
                       const blob = new Blob([receiptHtml], { type: 'text/html' });
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
                       a.href = url;
-                      a.download = `receipt-${receipt.payments[receipt.payments.length - 1]?.receiptNumber || 'download'}.html`;
+                      a.download = `receipt-${lastPmt?.receiptNumber || 'download'}.html`;
                       a.click();
                       URL.revokeObjectURL(url);
                     }
