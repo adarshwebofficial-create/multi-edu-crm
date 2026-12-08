@@ -20,6 +20,7 @@ export interface PublicExam {
   highestMarks: number;
   passPercentage: number;
   totalAppeared: number;
+  studentCount: number;
   results: Array<{
     studentId: string;
     studentName: string;
@@ -33,7 +34,7 @@ export interface PublicExam {
 
 type LeanDoc = any;
 
-function toPublicExam(doc: LeanDoc): PublicExam {
+function toPublicExam(doc: LeanDoc, studentCount?: number): PublicExam {
   type ResultRow = { studentId: string; studentName: string; admissionNumber: string; marksObtained: number; isAbsent: boolean; remarks?: string };
   const results: ResultRow[] = ((doc.results as LeanDoc[]) || []).map((r) => {
     const s = r.studentId && typeof r.studentId === "object" ? (r.studentId as LeanDoc) : null;
@@ -76,6 +77,7 @@ function toPublicExam(doc: LeanDoc): PublicExam {
     highestMarks:   highestScore,
     passPercentage: passPct,
     totalAppeared:  appeared.length,
+    studentCount:   studentCount ?? results.length,
     results,
     createdAt: new Date(doc.createdAt as string).toISOString(),
   };
@@ -98,7 +100,21 @@ export async function listExams(
     .lean()
     .exec();
 
-  return docs.map(toPublicExam);
+  // Fetch current student counts from batches
+  const batchIds = docs.map((d: LeanDoc) => {
+    const bRaw = d.batchId && typeof d.batchId === "object" ? (d.batchId as LeanDoc)._id : d.batchId;
+    return bRaw;
+  }).filter(Boolean);
+  const batches = await BatchModel.find({ _id: { $in: batchIds } }).select("studentIds").lean().exec();
+  const batchCountMap = new Map(
+    (batches as LeanDoc[]).map((b) => [b._id.toString(), (b.studentIds?.length ?? 0) as number])
+  );
+
+  return docs.map((doc: LeanDoc) => {
+    const bRaw = doc.batchId && typeof doc.batchId === "object" ? (doc.batchId as LeanDoc)._id : doc.batchId;
+    const sc = bRaw ? (batchCountMap.get(bRaw.toString()) ?? (doc.results?.length ?? 0)) : (doc.results?.length ?? 0);
+    return toPublicExam(doc, sc);
+  });
 }
 
 export async function getExam(
