@@ -10,7 +10,7 @@ import {
   PiGauge, PiUsers, PiStudent, PiCalendarBlank,
   PiCurrencyInr, PiCheckSquare, PiExam, PiChalkboardTeacher,
   PiChatTeardropDots, PiChartLine, PiGearSix, PiCaretLeft,
-  PiCaretRight, PiSignOut, PiBook,
+  PiCaretRight, PiSignOut, PiBook, PiChartBar,
   PiMegaphone, PiClockCountdown, PiLockKey,
 } from "react-icons/pi";
 import { BrandLogo } from "./BrandLogo";
@@ -30,16 +30,25 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { label: "Follow-ups",        href: "/followups",     icon: <PiClockCountdown size={18} />,  section: "Admissions" },
   { label: "Leads",             href: "/leads",         icon: <PiUsers size={18} /> },
   { label: "Students",          href: "/students",      icon: <PiStudent size={18} /> },
-  { label: "Batches & Courses", href: "/batches",       icon: <PiCalendarBlank size={18} /> },
+  { label: "Batches",           href: "/batches",       icon: <PiCalendarBlank size={18} /> },
+  { label: "Courses",           href: "/courses",       icon: <PiBook size={18} /> },
   { label: "Fees",              href: "/fees",          icon: <PiCurrencyInr size={18} />,       section: "Academic" },
   { label: "Attendance",        href: "/attendance",    icon: <PiCheckSquare size={18} /> },
   {
-    label: "Tests & Results",
+    label: "Tests",
     href: "/exams",
     icon: <PiExam size={18} />,
     requiredFeature: "examsAndResults",
     recommendedPlan: "starter",
-    lockDescription: "Tests & Results module Starter plan (₹50/mo) aur usse upar ke plans mein unlocked hota hai.",
+    lockDescription: "Tests module is available from the Starter plan (₹50/mo) and above.",
+  },
+  {
+    label: "Results",
+    href: "/results",
+    icon: <PiChartBar size={18} />,
+    requiredFeature: "examsAndResults",
+    recommendedPlan: "starter",
+    lockDescription: "Results & analytics are available from the Starter plan (₹50/mo) and above.",
   },
   {
     label: "Study Material",

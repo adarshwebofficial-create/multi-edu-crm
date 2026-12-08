@@ -2,7 +2,7 @@
   "id": "FEAT-004",
   "type": "feat",
   "description": "Update sidebar navigation and ROLE_NAV to wire up the four new routes. Split 'Batches & Courses' into 'Batches' + 'Courses' and 'Tests & Results' into 'Tests' + 'Results' in Sidebar.tsx ALL_NAV_ITEMS. Add /courses and /results to ROLE_NAV in lib/auth.tsx. No middleware.ts change needed. Depends on FEAT-001 through FEAT-003 existing (the new hrefs must resolve to real pages for the sidebar links to work correctly at runtime, though the TypeScript build does not validate href existence).",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Step 1 — Edit components/shared/Sidebar.tsx. Add PiChartBar to the react-icons/pi import. Verify PiChartBar exists in react-icons v5 by checking node_modules/react-icons/pi/index.js for 'PiChartBar'. If PiChartBar is not found, use PiPresentationChart instead (also from pi set, confirmed present). The import line to change is: import { PiGauge, PiUsers, PiStudent, PiCalendarBlank, PiCurrencyInr, PiCheckSquare, PiExam, PiChalkboardTeacher, PiChatTeardropDots, PiChartLine, PiGearSix, PiCaretLeft, PiCaretRight, PiSignOut, PiBook, PiMegaphone, PiClockCountdown, PiLockKey } from 'react-icons/pi' — add PiChartBar (or PiPresentationChart) after PiBook.",
     "Step 2 — In ALL_NAV_ITEMS, replace the single 'Batches & Courses' entry: { label: 'Batches & Courses', href: '/batches', icon: <PiCalendarBlank size={18} /> } with TWO entries in sequence: { label: 'Batches', href: '/batches', icon: <PiCalendarBlank size={18} /> }, { label: 'Courses', href: '/courses', icon: <PiBook size={18} /> }. PiBook is already imported — it was used for Study Material, and can be shared for Courses too since they are distinct nav items.",
