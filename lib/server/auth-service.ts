@@ -272,27 +272,7 @@ export async function loginWithPassword(
     });
   }
 
-  // Email OTP verification on every login (with 60s resend cooldown)
-  if (isEmailConfigured()) {
-    if (!input.otp || !input.otp.trim()) {
-      const meta = await issueEmailOtp({
-        email: normalizedEmail,
-        purpose: "login",
-        name: user.name,
-      });
-      return {
-        requiresOtp: true,
-        cooldownSeconds: meta.cooldownSeconds,
-        message: "A 6-digit login OTP has been sent to your email.",
-      };
-    }
-
-    await verifyAndConsumeEmailOtp({
-      email: normalizedEmail,
-      purpose: "login",
-      otp: input.otp,
-    });
-  }
+  // Email OTP on login intentionally disabled — email + password is sufficient.
 
   // Prefer active membership; fall back to most recent if none active
   // Prioritize higher-privilege roles (super_admin > institute_owner > admin > others)
