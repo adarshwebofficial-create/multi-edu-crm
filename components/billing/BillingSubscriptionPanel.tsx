@@ -15,74 +15,16 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { openCashfreePopupCheckout } from "@/lib/cashfree-sdk";
 
-interface PlanConfig {
-  id: "starter" | "growth" | "enterprise";
-  name: string;
-  desc: string;
-  monthly: number;
-  annual: number;
-  studentLimit: string;
-  features: string[];
-}
+import { SUBSCRIPTION_PLANS, PlanId, BillingCycle } from "@/lib/plans";
 
-const PLANS: PlanConfig[] = [
-  {
-    id: "starter",
-    name: "Starter",
-    desc: "Single-teacher batches & home tutors",
-    monthly: 50,
-    annual: 500,
-    studentLimit: "Up to 75 students",
-    features: [
-      "Up to 75 Active Students",
-      "1 Owner Admin Login",
-      "Up to 3 Batches",
-      "Manual Attendance & Fee Collection",
-      "Standard PDF Receipts",
-      "150 MB Notes Storage",
-    ],
-  },
-  {
-    id: "growth",
-    name: "Growth",
-    desc: "Established coaching institutes & academies",
-    monthly: 70,
-    annual: 700,
-    studentLimit: "Up to 250 students",
-    features: [
-      "Up to 250 Active Students",
-      "Up to 5 Staff/Teacher Logins",
-      "Up to 10 Batches",
-      "1-Click WhatsApp Parent Alerts (wa.me)",
-      "Auto Fee Dues & Defaulters List",
-      "2 GB Study Material Storage",
-    ],
-  },
-  {
-    id: "enterprise",
-    name: "Pro Enterprise",
-    desc: "Competitive exam institutes & high-volume coaching",
-    monthly: 100,
-    annual: 1000,
-    studentLimit: "Unlimited students",
-    features: [
-      "Unlimited Students & Batches",
-      "Unlimited Staff & Faculty Logins",
-      "Printable Student ID Card Generator (QR Code)",
-      "Institute Logo on Header & Receipts",
-      "Bulk WhatsApp Queue & Custom Templates",
-      "1-Click Excel / CSV Data Backup & Export",
-      "Advanced Revenue & Dropout Analytics",
-      "10 GB Cloud Storage",
-    ],
-  },
-];
+const PAID_PLAN_IDS: PlanId[] = ["starter", "growth", "enterprise"];
 
 export function BillingSubscriptionPanel() {
   const [loading, setLoading] = useState(true);
   const [subData, setSubData] = useState<any>(null);
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
-  const [selectedPlan, setSelectedPlan] = useState<"starter" | "growth" | "enterprise">("growth");
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>("growth");
+  const [livePlans, setLivePlans] = useState<Record<string, { monthlyPrice: number; annualPrice: number }> | null>(null);
 
   // Discount code state
   const [discountCodeInput, setDiscountCodeInput] = useState("");
@@ -120,6 +62,26 @@ export function BillingSubscriptionPanel() {
     }
   }, []);
 
+  // Fetch live plan prices (may differ from lib/plans.ts hardcoded values)
+  useEffect(() => {
+    async function loadLivePlans() {
+      try {
+        const res = await fetch("/api/plans");
+        const json = await res.json();
+        if (res.ok && json.success && json.data?.plans) {
+          const map: Record<string, { monthlyPrice: number; annualPrice: number }> = {};
+          for (const p of json.data.plans) {
+            map[p.planId] = { monthlyPrice: p.monthlyPrice, annualPrice: p.annualPrice };
+          }
+          setLivePlans(map);
+        }
+      } catch {
+        // silent — falls back to SUBSCRIPTION_PLANS hardcoded prices
+      }
+    }
+    loadLivePlans();
+  }, []);
+
   const verifyCashfreeOrder = useCallback(async (orderId: string) => {
     try {
       setPayingCashfree(true);
@@ -155,9 +117,11 @@ export function BillingSubscriptionPanel() {
     }
   }, [fetchSubscription, verifyCashfreeOrder]);
 
-  // Current active pricing calculation
-  const planInfo = PLANS.find((p) => p.id === selectedPlan) || PLANS[1];
-  const basePrice = billingCycle === "annual" ? planInfo.annual : planInfo.monthly;
+  // Current active pricing calculation — live prices override hardcoded fallback
+  const planInfo = SUBSCRIPTION_PLANS[selectedPlan];
+  const basePrice = billingCycle === "annual"
+    ? (livePlans?.[selectedPlan]?.annualPrice ?? planInfo.annualPrice)
+    : (livePlans?.[selectedPlan]?.monthlyPrice ?? planInfo.monthlyPrice);
 
   // Recalculate or clear discount when plan or billing cycle changes
   useEffect(() => {
@@ -407,14 +371,17 @@ export function BillingSubscriptionPanel() {
 
         {/* Plan Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {PLANS.map((plan) => {
-            const isSelected = selectedPlan === plan.id;
-            const price = billingCycle === "annual" ? plan.annual : plan.monthly;
+          {PAID_PLAN_IDS.map((pid) => {
+            const plan = SUBSCRIPTION_PLANS[pid];
+            const isSelected = selectedPlan === pid;
+            const price = billingCycle === "annual"
+              ? (livePlans?.[pid]?.annualPrice ?? plan.annualPrice)
+              : (livePlans?.[pid]?.monthlyPrice ?? plan.monthlyPrice);
 
             return (
               <div
-                key={plan.id}
-                onClick={() => setSelectedPlan(plan.id)}
+                key={pid}
+                onClick={() => setSelectedPlan(pid)}
                 className={cn(
                   "border rounded-[var(--radius-md)] p-4 cursor-pointer transition-all flex flex-col justify-between",
                   isSelected
@@ -429,11 +396,11 @@ export function BillingSubscriptionPanel() {
                       type="radio"
                       name="plan"
                       checked={isSelected}
-                      onChange={() => setSelectedPlan(plan.id)}
+                      onChange={() => setSelectedPlan(pid)}
                       className="text-[var(--color-primary)] focus:ring-0"
                     />
                   </div>
-                  <p className="text-xs text-[var(--color-ink-muted)] min-h-[32px]">{plan.desc}</p>
+                  <p className="text-xs text-[var(--color-ink-muted)] min-h-[32px]">{plan.tagline}</p>
 
                   <div className="mt-3 mb-3 pb-3 border-b border-[var(--color-hairline)]">
                     <div className="flex items-baseline gap-1">
@@ -441,12 +408,12 @@ export function BillingSubscriptionPanel() {
                       <span className="text-xs text-[var(--color-ink-muted)] font-mono">/{billingCycle === "annual" ? "year" : "month"}</span>
                     </div>
                     <span className="text-[11px] font-mono text-[var(--color-primary)] font-medium block mt-0.5">
-                      {plan.studentLimit}
+                      {plan.maxStudents === Infinity ? "Unlimited students" : `Up to ${plan.maxStudents} students`}
                     </span>
                   </div>
 
                   <ul className="space-y-1.5 text-xs text-[var(--color-ink-secondary)]">
-                    {plan.features.map((f, i) => (
+                    {plan.highlights.map((f, i) => (
                       <li key={i} className="flex items-start gap-1.5">
                         <PiCheck size={14} className="text-[var(--color-success)] flex-shrink-0 mt-0.5" />
                         <span>{f}</span>
