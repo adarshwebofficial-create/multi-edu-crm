@@ -11,8 +11,23 @@
  *   3. Creates (or activates) a super_admin membership for them
  */
 
-require("dotenv").config({ path: ".env" });
-const { MongoClient, ObjectId } = require("mongodb");
+// Read .env manually — no dotenv dependency needed
+const fs = require("fs");
+const path = require("path");
+try {
+  const envFile = fs.readFileSync(path.join(__dirname, "../.env"), "utf8");
+  envFile.split("\n").forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) return;
+    const idx = trimmed.indexOf("=");
+    if (idx === -1) return;
+    const key = trimmed.slice(0, idx).trim();
+    const val = trimmed.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
+    if (!process.env[key]) process.env[key] = val;
+  });
+} catch {}
+
+const { MongoClient } = require("mongodb");
 
 const MONGODB_URI = process.env.MONGODB_URI;
 const email = process.argv[2];
