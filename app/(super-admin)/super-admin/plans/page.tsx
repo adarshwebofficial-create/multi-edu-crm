@@ -48,15 +48,15 @@ function TogglePill({
       type="button"
       onClick={() => onChange(!value)}
       className={cn(
-        "relative w-11 h-6 rounded-full transition-colors focus:outline-none",
+        "relative inline-flex flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
         value ? "bg-emerald-500" : "bg-slate-200"
       )}
       aria-pressed={value}
     >
       <span
         className={cn(
-          "absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform",
-          value ? "translate-x-5" : "translate-x-1"
+          "pointer-events-none absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-200",
+          value ? "translate-x-5" : "translate-x-0"
         )}
       />
     </button>
