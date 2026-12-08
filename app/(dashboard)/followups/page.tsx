@@ -66,6 +66,7 @@ export default function FollowUpsPage() {
     studentId: "",
   });
   const [submitting, setSubmitting] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const fetchFollowUps = useCallback(async () => {
     try {
@@ -104,6 +105,7 @@ export default function FollowUpsPage() {
     if (!form.subject || !form.scheduledAt) return;
     try {
       setSubmitting(true);
+      setCreateError(null);
       const res = await fetch("/api/followups", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -117,13 +119,16 @@ export default function FollowUpsPage() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        setShowForm(false);
-        setForm({ type: "call", subject: "", description: "", scheduledAt: "", leadId: "", studentId: "" });
-        fetchFollowUps();
+      if (!data.success) {
+        setCreateError(data.error?.message || "Failed to create follow-up. Please try again.");
+        return;
       }
+      setShowForm(false);
+      setCreateError(null);
+      setForm({ type: "call", subject: "", description: "", scheduledAt: "", leadId: "", studentId: "" });
+      fetchFollowUps();
     } catch {
-      // silently fail
+      setCreateError("Network error. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -357,7 +362,7 @@ export default function FollowUpsPage() {
       {/* Create Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/30" onClick={() => setShowForm(false)} />
+          <div className="fixed inset-0 bg-black/30" onClick={() => { setShowForm(false); setCreateError(null); }} />
           <div className="relative bg-[var(--color-canvas)] rounded-[var(--radius-md)] shadow-modal border border-[var(--color-hairline)] w-full max-w-md p-6 space-y-4">
             <h3 className="font-heading font-700 text-lg text-[var(--color-ink)]">New Follow-up</h3>
 
@@ -366,7 +371,7 @@ export default function FollowUpsPage() {
                 <label className="block text-xs font-heading font-600 text-[var(--color-ink)] mb-1">Type</label>
                 <select
                   value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, type: e.target.value }); setCreateError(null); }}
                   className="w-full h-9 px-3 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-hairline)] text-sm font-body"
                 >
                   <option value="call">Call</option>
@@ -383,7 +388,7 @@ export default function FollowUpsPage() {
                 <input
                   type="text"
                   value={form.subject}
-                  onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, subject: e.target.value }); setCreateError(null); }}
                   placeholder="e.g. Follow up on fee payment"
                   className="w-full h-9 px-3 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-hairline)] text-sm font-body"
                 />
@@ -393,7 +398,7 @@ export default function FollowUpsPage() {
                 <label className="block text-xs font-heading font-600 text-[var(--color-ink)] mb-1">Description</label>
                 <textarea
                   value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, description: e.target.value }); setCreateError(null); }}
                   placeholder="Optional notes..."
                   rows={3}
                   className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-hairline)] text-sm font-body resize-none"
@@ -405,14 +410,18 @@ export default function FollowUpsPage() {
                 <input
                   type="datetime-local"
                   value={form.scheduledAt}
-                  onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, scheduledAt: e.target.value }); setCreateError(null); }}
                   className="w-full h-9 px-3 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-hairline)] text-sm font-body"
                 />
               </div>
             </div>
 
+            {createError && (
+              <p className="text-xs text-[var(--color-danger)] bg-[rgba(179,67,45,0.08)] p-2 rounded">{createError}</p>
+            )}
+
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
+              <Button variant="secondary" onClick={() => { setShowForm(false); setCreateError(null); }}>Cancel</Button>
               <Button onClick={handleCreate} loading={submitting} disabled={!form.subject || !form.scheduledAt}>
                 Create Follow-up
               </Button>

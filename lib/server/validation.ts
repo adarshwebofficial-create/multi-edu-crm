@@ -437,8 +437,6 @@ export const followupCreateSchema = z.object({
   description: z.string().trim().max(2000).optional().or(z.literal("")),
   scheduledAt: z.coerce.date({ message: "Scheduled date is required." }),
   assignedTo: z.string().regex(objectIdPattern, "Invalid user ID.").optional().or(z.literal("")),
-}).refine((data) => data.leadId || data.studentId, {
-  message: "Either leadId or studentId is required.",
 });
 export type FollowUpCreateInput = z.infer<typeof followupCreateSchema>;
 

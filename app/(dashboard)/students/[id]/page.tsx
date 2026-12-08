@@ -355,7 +355,7 @@ export default function StudentProfilePage() {
     try {
       const res = await fetch("/api/batches?limit=100");
       const data = await res.json();
-      if (data.success) setAvailableBatches(data.data || []);
+      if (data.success) setAvailableBatches(data.data?.data || data.data || []);
     } catch { /* noop */ }
   }
 

@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-003",
+  "type": "fix",
+  "description": "Fix transfer button crash (replace broken navigation with working in-page modal) and follow-up creation silent failure (remove mandatory leadId/studentId requirement from validation and UI). Independent of FEAT-001 and FEAT-002.",
+  "status": "completed",
+  "steps": [
+    "TRANSFER BUTTON — VERIFY CURRENT BEHAVIOR: In app/(dashboard)/students/[id]/page.tsx, find the Transfer button (around line 390 in the profile header actions). The Transfer button already calls openTransferModal() and the full modal + API call already exists in the file (openTransferModal, handleTransfer, showTransferModal state, availableBatches, etc. — all present). The crash 'This page couldn't load' is NOT caused by navigation to a missing route. The actual issue is that openTransferModal() does `fetch('/api/batches?limit=100')` and sets `setAvailableBatches(data.data || [])` — but the API returns `data.data.data` (paginated). Fix: change `setAvailableBatches(data.data || [])` to `setAvailableBatches(data.data?.data || data.data || [])` in the openTransferModal function. Also verify the Transfer Modal JSX is fully present in the file (it has showTransferModal, transferBatchId, transferReason fields and renders the modal). If the modal JSX is missing or incomplete, add it completely following the same modal pattern as the Dropout modal.",
+    "TRANSFER MODAL JSX — ADD IF MISSING: Search in app/(dashboard)/students/[id]/page.tsx for the Transfer modal render. It should be a conditional block `{showTransferModal && (...)}` somewhere after the tab content. If this block is absent, add it after the existing modals (Dropout, Rejoin, etc.). The modal needs: a backdrop div with onClick={() => setShowTransferModal(false)}, a card with title 'Transfer Student to Another Batch', a CustomSelect for batch selection (options from availableBatches mapped to { value: b.id, label: `${b.name} (${b.course || ''})` }), a text input for transferReason (optional), an error display if transferError is set, a Confirm Transfer button calling handleTransfer(), and a Cancel button. Import CustomSelect from '@/components/ui/custom-select' if not already imported.",
+    "FOLLOW-UP CREATION — REMOVE MANDATORY LEAD/STUDENT REQUIREMENT: The core bug is in lib/server/validation.ts: followupCreateSchema has a .refine() that throws if neither leadId nor studentId is provided. This is too strict — institute staff need standalone follow-up reminders. Remove the .refine() call from followupCreateSchema entirely, making both leadId and studentId truly optional. The schema change is: remove the `.refine((data) => data.leadId || data.studentId, { message: 'Either leadId or studentId is required.' })` from the end of the followupCreateSchema definition.",
+    "FOLLOW-UP CREATION UI — SHOW ERRORS: In app/(dashboard)/followups/page.tsx, the handleCreate function silently fails on API errors. Add a `const [createError, setCreateError] = useState<string | null>(null)` state. In handleCreate, after `const data = await res.json()`, add: `if (!data.success) { setCreateError(data.error?.message || 'Failed to create follow-up. Please try again.'); return; }`. Display this error in the Create Modal form above the buttons: `{createError && <p className='text-xs text-[var(--color-danger)] bg-[rgba(179,67,45,0.08)] p-2 rounded'>{createError}</p>}`. Clear createError when the form is closed: in the setShowForm(false) call, also call setCreateError(null). Also clear it on form field change."
+  ],
+  "acceptance_criteria": [
+    "Clicking Transfer button on a student profile opens the in-page transfer modal with available batches listed correctly.",
+    "Selecting a batch and confirming transfer calls POST /api/batch-transfer and refreshes student data on success.",
+    "Creating a follow-up with only subject + scheduledAt (no leadId or studentId) succeeds — no validation error.",
+    "If follow-up creation fails for any reason, the error message is displayed in the modal.",
+    "npm run build completes with exit code 0."
+  ],
+  "verification": [
+    "cd c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm && npm run build"
+  ],
+  "blocked_reason": null,
+  "findings": "Transfer modal JSX was already present and functional. The only bug was openTransferModal() using data.data instead of data.data?.data for the paginated batches API response. Fixed to data.data?.data || data.data || []. Followup validation refine() removed — standalone follow-ups with only subject+scheduledAt now succeed. UI error state added to Create Follow-up modal with per-field onChange clearing."
+}
