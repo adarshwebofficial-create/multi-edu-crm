@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-001",
+  "type": "fix",
+  "description": "Fix attendance bugs (default status null, missing profile photo) and faculty page showing students. Three independent data-layer fixes in lib/server/.",
+  "status": "completed",
+  "steps": [
+    "ATTENDANCE DEFAULT STATUS: In lib/server/attendance-service.ts, in getAttendanceByDate(), find the enrolledStudents map (around line 55). Change `status: saved ? saved.status : \"present\"` to `status: saved ? saved.status : null`. Also add `studentPhotoUrl: s.photoUrl || null` to the returned object so the field is populated from the batch populate that already fetches 'photoUrl'. The PublicAttendance interface's records array already declares studentPhotoUrl as optional string|null — no interface change needed.",
+    "ATTENDANCE STATS: In app/(dashboard)/attendance/page.tsx, change the AttStatus type from `type AttStatus = 'present' | 'absent' | 'late'` to `type AttStatus = 'present' | 'absent' | 'late' | null`. Update the stats calculations: `const present = records.filter((r) => r.status === 'present').length;` stays the same. `const attPct` calculation: change to `total > 0 ? Math.round(((present + late) / total) * 100) : 0` but also exclude null from denominator by computing: `const marked = records.filter(r => r.status !== null).length;` and `const attPct = marked > 0 ? Math.round(((present + late) / marked) * 100) : 0;`. In the StudentAttendanceRow interface, change `status: AttStatus` (which now includes null). In the status buttons render, the isActive check `r.status === st` already correctly shows no active state when status is null since null !== 'present', null !== 'absent', null !== 'late'.",
+    "ATTENDANCE SAVE: In the handleSave function in app/(dashboard)/attendance/page.tsx, the POST body sends `status: r.status` for each record. When status is null, we should skip those records entirely (do not save unset attendance). Change the records array in the POST body: `records: records.filter(r => r.status !== null).map(r => ({ studentId: r.studentId, status: r.status!, remarks: r.remarks }))`. Add a guard: if no records have been marked, show an alert or return early. Actually, allow saving partial — just filter out nulls.",
+    "FACULTY FILTER: In lib/server/faculty-service.ts, in listFaculty(), find the MembershipModel.find() call. Currently it filters: `{ instituteId, status: 'active' }`. Change it to: `{ instituteId, status: 'active', role: { $nin: ['student'] } }`. This ensures student memberships (created when portal accounts are created) are excluded from the Faculty & Staff page."
+  ],
+  "acceptance_criteria": [
+    "When attendance page loads for a batch, all status buttons show no active/highlighted state (null default, not 'present').",
+    "Student profile photos appear in the attendance roster — the img src is the student's photoUrl not the fallback avatar URL.",
+    "Faculty & Staff page lists only staff/teacher/counselor/admin memberships — no student accounts appear.",
+    "npm run build completes with exit code 0."
+  ],
+  "verification": [
+    "cd c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm && npm run build"
+  ],
+  "blocked_reason": null,
+  "findings": "1. PublicAttendance interface status field updated to string|null to match new null default. 2. AttStatus type in page.tsx extended to include null; stats pct now uses marked (non-null) denominator. 3. handleSave filters out null-status records before POST. 4. Faculty listFaculty now excludes role:'student' memberships. Build exited 0 with no TS errors."
+}

@@ -20,7 +20,7 @@ export interface PublicAttendance {
     studentName: string;
     studentPhotoUrl?: string | null;
     admissionNumber: string;
-    status: string;
+    status: string | null;
     remarks?: string;
   }>;
 }
@@ -70,8 +70,9 @@ export async function getAttendanceByDate(
     return {
       studentId: sid,
       studentName: `${s.firstName || ""} ${s.lastName || ""}`.trim(),
+      studentPhotoUrl: s.photoUrl || null,
       admissionNumber: s.admissionNumber || "",
-      status: saved ? saved.status : "present", // default to present for easy marking
+      status: saved ? saved.status : null,
       remarks: saved ? saved.remarks : "",
     };
   });

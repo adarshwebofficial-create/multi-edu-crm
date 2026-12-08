@@ -34,6 +34,7 @@ export async function listFaculty(
   const memberships = await MembershipModel.find({
     instituteId,
     status: "active",
+    role: { $nin: ["student"] },
   })
     .populate("userId", "name email status phone photoUrl designation qualification experience subjects")
     .sort({ createdAt: -1 })

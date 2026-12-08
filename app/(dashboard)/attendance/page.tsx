@@ -12,7 +12,7 @@ import {
   PiSpinner, PiWhatsappLogo, PiPrinter, PiDownloadSimple, PiLockKey,
 } from "react-icons/pi";
 
-type AttStatus = "present" | "absent" | "late";
+type AttStatus = "present" | "absent" | "late" | null;
 
 interface BatchOption {
   id: string;
@@ -182,11 +182,13 @@ export default function AttendancePage() {
         body: JSON.stringify({
           batchId: selectedBatch,
           date: selectedDate,
-          records: records.map((r) => ({
-            studentId: r.studentId,
-            status: r.status,
-            remarks: r.remarks,
-          })),
+          records: records
+            .filter((r) => r.status !== null)
+            .map((r) => ({
+              studentId: r.studentId,
+              status: r.status!,
+              remarks: r.remarks,
+            })),
         }),
       });
       const json = await res.json();
@@ -205,7 +207,8 @@ export default function AttendancePage() {
   const present = records.filter((r) => r.status === "present").length;
   const absent = records.filter((r) => r.status === "absent").length;
   const late = records.filter((r) => r.status === "late").length;
-  const attPct = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
+  const marked = records.filter((r) => r.status !== null).length;
+  const attPct = marked > 0 ? Math.round(((present + late) / marked) * 100) : 0;
 
   return (
     <div className="max-w-[1200px] mx-auto">
