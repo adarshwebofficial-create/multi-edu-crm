@@ -42,13 +42,13 @@ const nextConfig: NextConfig = {
      */
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+      "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://sdk.cashfree.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src * data: blob:",
       "media-src 'self'",
-      "connect-src 'self'",
-      "frame-src 'none'",
+      "connect-src 'self' https://api.cashfree.com https://sandbox.cashfree.com",
+      "frame-src https://sdk.cashfree.com https://payments.cashfree.com https://checkout.cashfree.com",
       "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'self'",

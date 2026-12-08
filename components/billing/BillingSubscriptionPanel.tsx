@@ -95,6 +95,7 @@ export function BillingSubscriptionPanel() {
   const [submittingUtr, setSubmittingUtr] = useState(false);
   const [utrSuccessMsg, setUtrSuccessMsg] = useState<string | null>(null);
   const [utrErrorMsg, setUtrErrorMsg] = useState<string | null>(null);
+  const [manualUtrOpen, setManualUtrOpen] = useState(false);
 
   // Copy feedback
   const [copiedUpi, setCopiedUpi] = useState(false);
@@ -563,7 +564,73 @@ export function BillingSubscriptionPanel() {
         )}
       </div>
 
-      {/* ── Section 5: Recent Payment Submissions History ── */}
+        {/* Manual UTR fallback — collapsible */}
+        <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setManualUtrOpen((o) => !o)}
+            className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-[var(--color-canvas)] transition-colors"
+          >
+            <div>
+              <span className="font-heading font-700 text-sm text-[var(--color-ink)]">Pay via Direct UPI (Manual UTR)</span>
+              <span className="ml-2 text-[11px] text-[var(--color-ink-muted)]">— zero gateway charges, 1–2 hr activation</span>
+            </div>
+            <span className={cn("text-[var(--color-ink-muted)] transition-transform duration-200 flex-shrink-0", manualUtrOpen && "rotate-180")}>▼</span>
+          </button>
+
+          {manualUtrOpen && (
+            <div className="px-5 pb-5 border-t border-[var(--color-hairline)] space-y-4 pt-4">
+              <ol className="space-y-2 text-xs text-[var(--color-ink-muted)]">
+                <li className="flex items-start gap-2.5">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)] text-white text-[10px] font-heading font-700 flex items-center justify-center">1</span>
+                  <span>Open any UPI app (Google Pay, PhonePe, Paytm) and pay ₹{finalPayable.toLocaleString("en-IN")} to our UPI ID.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)] text-white text-[10px] font-heading font-700 flex items-center justify-center">2</span>
+                  <span>Copy the 12-digit UTR / Reference ID from your payment receipt.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)] text-white text-[10px] font-heading font-700 flex items-center justify-center">3</span>
+                  <span>Submit it below — our team verifies within 1–2 hours and your plan activates.</span>
+                </li>
+              </ol>
+
+              <form onSubmit={handleSubmitUtr} className="space-y-3">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={12}
+                    placeholder="Enter 12-digit UTR (e.g. 425619873412)"
+                    value={utrNumber}
+                    onChange={(e) => { setUtrNumber(e.target.value.replace(/\D/g, "").slice(0, 12)); if (utrErrorMsg) setUtrErrorMsg(null); }}
+                    className="flex-1 h-10 px-3 text-xs font-mono bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[var(--color-primary)]"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingUtr || utrNumber.trim().length !== 12}
+                    className="h-10 px-5 text-xs font-heading font-600 bg-[var(--color-ink)] text-white rounded-[var(--radius-sm)] disabled:opacity-50 transition-all flex items-center gap-1.5"
+                  >
+                    {submittingUtr ? <><PiSpinner size={14} className="animate-spin" /> Submitting…</> : "Submit Payment Proof"}
+                  </button>
+                </div>
+                {utrSuccessMsg && (
+                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-[var(--radius-sm)] text-xs text-emerald-800 flex items-center gap-1.5">
+                    <PiCheckCircle size={14} className="text-emerald-600 flex-shrink-0" />
+                    <span>{utrSuccessMsg}</span>
+                  </div>
+                )}
+                {utrErrorMsg && (
+                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-[var(--radius-sm)] text-xs text-red-700 flex items-center gap-1.5">
+                    <PiXCircle size={14} className="text-red-600 flex-shrink-0" />
+                    <span>{utrErrorMsg}</span>
+                  </div>
+                )}
+              </form>
+            </div>
+          )}
+        </div>
       {subData?.recentPayments && subData.recentPayments.length > 0 && (
         <div className="bg-white border border-slate-200 rounded p-5 space-y-3">
           <h4 className="font-heading font-700 text-sm text-slate-900">Recent Payment Submissions</h4>

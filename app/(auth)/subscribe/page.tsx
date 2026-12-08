@@ -654,6 +654,104 @@ function SubscribePageInner() {
               )}
             </div>
 
+            {/* Manual UTR fallback — collapsible */}
+            <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={manualUtrOpen}
+                onClick={() => setManualUtrOpen((o) => !o)}
+                className="w-full flex items-center justify-between px-6 py-4 text-left hover:bg-[#F8FAFC] transition-colors"
+              >
+                <div>
+                  <span className="font-heading font-700 text-sm text-[#0F172A]">Pay via Direct UPI (Manual UTR)</span>
+                  <span className="ml-2 text-[11px] text-[#64748B]">— zero gateway charges, 1–2 hr activation</span>
+                </div>
+                <PiCaretDown
+                  size={16}
+                  className={cn("text-[#64748B] transition-transform duration-200 flex-shrink-0", manualUtrOpen && "rotate-180")}
+                />
+              </button>
+
+              {manualUtrOpen && (
+                <div className="px-6 pb-6 border-t border-[#F1F5F9] space-y-4 pt-5">
+                  <ol className="space-y-2 text-xs text-[#64748B]">
+                    <li className="flex items-start gap-2.5">
+                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">1</span>
+                      <span>Open any UPI app (Google Pay, PhonePe, Paytm) and pay ₹{finalAmount} to our UPI ID.</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">2</span>
+                      <span>Copy the 12-digit UTR / Reference ID from your payment receipt.</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[#1E40AF] text-white text-[10px] font-heading font-700 flex items-center justify-center">3</span>
+                      <span>Submit it below — our team verifies within 1–2 hours and your plan activates.</span>
+                    </li>
+                  </ol>
+
+                  <form onSubmit={handleSubmitUtr} className="space-y-3">
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <input
+                        type="text"
+                        required
+                        inputMode="numeric"
+                        pattern="\d{12}"
+                        maxLength={12}
+                        placeholder="Enter 12-digit UTR (e.g. 425619873412)"
+                        value={utrNumber}
+                        onChange={(e) => setUtrNumber(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                        className="flex-1 h-11 px-3.5 text-xs font-mono bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl focus:outline-none focus:border-[#1E40AF]"
+                      />
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="md"
+                        disabled={submittingUtr || utrNumber.trim().length !== 12}
+                        className="h-11 px-6 text-xs font-heading font-700 bg-[#0F172A] hover:bg-[#1E293B] text-white"
+                      >
+                        {submittingUtr ? <PiSpinner size={16} className="animate-spin" /> : "Submit Payment Proof"}
+                      </Button>
+                    </div>
+
+                    {utrSuccessMsg && pollStatus === "pending" && (
+                      <div className="p-3 bg-[#EFF6FF] border border-[#93C5FD] rounded-xl text-xs text-[#1E3A8A] flex items-start gap-2.5">
+                        <span className="relative flex h-3.5 w-3.5 flex-shrink-0 mt-0.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1E40AF] opacity-60" />
+                          <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-[#1E40AF]" />
+                        </span>
+                        <span><strong className="font-heading font-700">Verifying payment…</strong> You&apos;ll be notified here the moment it&apos;s approved.</span>
+                      </div>
+                    )}
+                    {utrSuccessMsg && pollStatus === "idle" && (
+                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
+                        <PiCheckCircle size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+                        <span>{utrSuccessMsg}</span>
+                      </div>
+                    )}
+                    {pollStatus === "rejected" && (
+                      <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 space-y-2">
+                        <div className="flex items-start gap-2">
+                          <PiXCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
+                          <span><strong className="font-heading font-700">Payment not verified.</strong> {rejectionReason || "Your UTR could not be verified."}</span>
+                        </div>
+                        <button type="button"
+                          onClick={() => { setUtrSuccessMsg(null); setPollStatus("idle"); setRejectionReason(null); setUtrNumber(""); }}
+                          className="inline-flex items-center gap-1.5 font-heading font-700 text-[#1E40AF] hover:text-[#1E3A8A] transition-colors text-xs">
+                          <PiArrowLeft size={13} /> Try again
+                        </button>
+                      </div>
+                    )}
+                    {utrErrorMsg && pollStatus !== "rejected" && (
+                      <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
+                        <PiXCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
+                        <span>{utrErrorMsg}</span>
+                      </div>
+                    )}
+                  </form>
+                </div>
+              )}
+            </div>
+
             {/* 8. Free trial link (only when trial unused) */}
             {!trialUsed && (
               <div className="text-center text-xs text-[#64748B]">
