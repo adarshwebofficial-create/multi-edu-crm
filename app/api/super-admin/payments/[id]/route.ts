@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { withApiHandler } from "@/lib/server/errors";
 import { requireRole } from "@/lib/server/auth";
 import { ensureMongoConnected } from "@/lib/server/db";
@@ -6,9 +7,15 @@ import {
   SubscriptionPaymentModel,
   InstituteModel,
   DiscountCodeModel,
+  MembershipModel,
 } from "@/lib/server/models";
 import { getPlanConfig } from "@/lib/plans";
-import { isEmailConfigured, sendPaymentReceiptEmail } from "@/lib/server/email";
+import {
+  isEmailConfigured,
+  sendPaymentReceiptEmail,
+  sendPaymentRejectionEmail,
+} from "@/lib/server/email";
+import { createNotification } from "@/lib/server/notification-service";
 import { logger } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +54,16 @@ export async function PATCH(
         { status: 400 }
       );
     }
+
+    // Owner membership lookup — used by both approve and reject branches to
+    // fire-and-forget a notification to the institute owner (risk R4).
+    const ownerMembership = await MembershipModel.findOne({
+      instituteId: payment.instituteId,
+      role: "institute_owner",
+      status: "active",
+    })
+      .lean<{ userId: mongoose.Types.ObjectId }>()
+      .exec();
 
     if (action === "approve") {
       const now = new Date();
@@ -98,6 +115,20 @@ export async function PATCH(
         });
       }
 
+      if (ownerMembership) {
+        void createNotification({
+          instituteId: payment.instituteId,
+          recipientUserId: ownerMembership.userId,
+          type: "subscription_approved",
+          title: "Subscription Activated ✓",
+          message: `Your ${getPlanConfig(payment.planId, "active").name} plan is active until ${expiry.toLocaleDateString("en-IN")}`,
+          link: "/dashboard",
+          severity: "success",
+        }).catch((err) => {
+          logger.warn("Failed to create subscription_approved notification", { error: (err as Error).message });
+        });
+      }
+
       return {
         success: true,
         message: `Payment approved. Institute subscription activated till ${expiry.toLocaleDateString("en-IN")}.`,
@@ -111,6 +142,36 @@ export async function PATCH(
       payment.status = "rejected";
       payment.rejectionReason = rejectionReason || "UTR / payment transaction could not be verified in bank statement.";
       await payment.save();
+
+      const rejectReason = payment.rejectionReason;
+
+      if (isEmailConfigured() && payment.userEmail) {
+        void sendPaymentRejectionEmail({
+          to: payment.userEmail,
+          instituteName: payment.instituteName,
+          planName: getPlanConfig(payment.planId, "active").name,
+          billingCycle: payment.billingCycle,
+          amountPaid: payment.finalAmount,
+          utrNumber: payment.utrNumber,
+          rejectionReason: rejectReason || "UTR / payment transaction could not be verified in bank statement.",
+        }).catch((err) => {
+          logger.warn("Failed to send payment rejection email", { error: (err as Error).message });
+        });
+      }
+
+      if (ownerMembership) {
+        void createNotification({
+          instituteId: payment.instituteId,
+          recipientUserId: ownerMembership.userId,
+          type: "subscription_rejected",
+          title: "Payment Not Verified",
+          message: `Payment for ${getPlanConfig(payment.planId, "active").name} not verified: ${rejectReason || "Payment not verified"}`,
+          link: "/subscribe",
+          severity: "warning",
+        }).catch((err) => {
+          logger.warn("Failed to create subscription_rejected notification", { error: (err as Error).message });
+        });
+      }
 
       return {
         success: true,

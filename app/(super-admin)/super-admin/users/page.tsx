@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { TableSkeleton } from "@/components/ui/skeleton";
@@ -141,6 +142,7 @@ function DeleteModal({
 }
 
 export default function SuperAdminUsersPage() {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -301,7 +303,11 @@ export default function SuperAdminUsersPage() {
               </thead>
               <tbody className="divide-y divide-[var(--color-hairline)]">
                 {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-[var(--color-canvas)]">
+                  <tr
+                    key={user.id}
+                    className="cursor-pointer hover:bg-[var(--color-canvas)]"
+                    onClick={() => router.push(`/super-admin/users/${user.id}`)}
+                  >
                     <td className="p-4">
                       <div className="flex items-center gap-2.5">
                         <UserAvatar name={user.name} photoUrl={user.photoUrl} />
@@ -353,7 +359,10 @@ export default function SuperAdminUsersPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleAction(user.id, "suspend", user.name)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAction(user.id, "suspend", user.name);
+                            }}
                             disabled={actionLoading === user.id}
                             className="text-[var(--color-danger)] hover:bg-[rgba(179,67,45,0.08)]"
                             title="Suspend user"
@@ -364,7 +373,10 @@ export default function SuperAdminUsersPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleAction(user.id, "activate", user.name)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAction(user.id, "activate", user.name);
+                            }}
                             disabled={actionLoading === user.id}
                             className="text-[var(--color-success)] hover:bg-[rgba(34,153,84,0.08)]"
                             title="Activate user"
@@ -376,7 +388,10 @@ export default function SuperAdminUsersPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleAction(user.id, "force-reset-password", user.name)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAction(user.id, "force-reset-password", user.name);
+                          }}
                           disabled={actionLoading === user.id}
                           className="text-[var(--color-gold-text)] hover:bg-[rgba(182,134,60,0.08)]"
                           title="Force password reset"
@@ -387,7 +402,10 @@ export default function SuperAdminUsersPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => setDeleteTarget(user)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(user);
+                          }}
                           disabled={actionLoading === user.id}
                           className="text-[var(--color-danger)] hover:bg-[rgba(179,67,45,0.08)] opacity-70 hover:opacity-100"
                           title="Delete permanently"
