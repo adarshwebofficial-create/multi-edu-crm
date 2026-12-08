@@ -1,0 +1,33 @@
+{
+  "project_type": "Next.js 15 App Router + Mongoose/MongoDB education CRM (single app, no monorepo)",
+  "language": "TypeScript (strict) + TSX, react-icons (Pi icons) for iconography",
+  "build_system": "npm; `npm run build` (next build), `npm run dev` (dev server, needs NODE_OPTIONS memory bump via cross-env). No test framework, no typecheck script. On Windows (win32) with bash shell.",
+  "test_framework": "none — verification is `npm run build` (zero TS errors) plus manual `npm run dev` flows. Grep is NOT verification.",
+  "build_command": "npm run build",
+  "test_command": "npm run build (the only automated gate)",
+  "verification_instructions": "1) Run `npm run build` — must complete with zero TypeScript/ESLint errors. 2) `npm run dev` and walk the affected flow manually. 3) `git status` must show only uncommitted modifications — NOTHING gets committed, pushed, or worktree'd.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Work happens directly in the repo worktree c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm — do NOT create a git worktree, do NOT commit, do NOT push. MongoDB must be reachable for dev-runtime checks; build itself does not need DB. Emails require SMTP (Brevo) env vars; isEmailConfigured() gates sending. NEXT_PUBLIC_APP_URL is a required validated env var (lib/server/env.ts).",
+  "contribution_requirements": "No AGENTS.md/CONTRIBUTING.md in the repo. npm scripts: dev, build, lint. Keep changes minimal and consistent with existing code style (withApiHandler wrappers, lean() queries, react-icons/pi, CSS tokens var(--color-surface)/var(--color-hairline)/var(--radius-md)).",
+  "key_patterns": "API routes: export dynamic='force-dynamic', wrap handler body in withApiHandler from lib/server/errors, auth via requireAuth()/requireRole([...]) from lib/server/auth, ensureMongoConnected() first. Client pages are 'use client' with useApi hook or plain fetch, useAuth from lib/auth for session. Emails: private wrapEmailLayout(title, bodyHtml) in lib/server/email.ts, fire-and-forget with isEmailConfigured() + .catch(). Notifications: createNotification/createNotificationsForInstituteStaff from lib/server/notification-service.ts (types already include subscription_approved/subscription_rejected). Money format: ₹ + number, en-IN dates. Subscribe page accent blue #1E40AF; super-admin pages use the var(--color-*) token system.",
+  "relevant_files": [
+    "app/(auth)/subscribe/page.tsx (PART 1+2 client)",
+    "lib/plans.ts (FREE_TRIAL_PLAN, SUBSCRIPTION_PLANS — read-only)",
+    "app/api/subscription/route.ts (GET returns institute + recentPayments + upiConfig; POST start_trial ignores planId)",
+    "app/api/subscription/status/route.ts (NEW, PART 2)",
+    "app/api/super-admin/payments/[id]/route.ts (PATCH approve/reject — add email + notifications)",
+    "lib/server/email.ts (wrapEmailLayout, sendPaymentReceiptEmail, new sendPaymentRejectionEmail)",
+    "lib/server/models.ts (NOTIFICATION_TYPES_OWNER already has subscription_approved/rejected; models: User, Membership, Institute, Student, SubscriptionPayment)",
+    "lib/server/notification-service.ts (createNotification helper — already exists)",
+    "lib/server/auth.ts (requireAuth → ctx.user/institute/membership/role; requireRole(['super_admin']) or ['institute_owner'])",
+    "app/api/super-admin/users/[id]/route.ts (EXISTS with PATCH/DELETE — add GET)",
+    "app/(super-admin)/super-admin/users/page.tsx (list page; add row onClick + stopPropagation; styling reference)",
+    "app/(super-admin)/super-admin/users/[id]/page.tsx (NEW, PART 4)"
+  ],
+  "directory_structure": "app/ (App Router: (auth) public pages incl. subscribe, (super-admin) admin pages, api/ route handlers). lib/ shared client+server code (plans.ts), lib/server/ server-only (models, email, auth, notification-service). components/ui (Button, Input), components/shared (BrandLogo). public/logo.png exists. .agents/tasks/ holds task artifacts. No tests directory.",
+  "notes_for_all_features": [
+    "NEVER commit or stage; all changes stay uncommitted in the main worktree.",
+    "Do NOT change app/api/subscription/route.ts, the Cashfree create-order/verify routes, or the webhook — PART 1/2 only add client polling and read-only new endpoints elsewhere.",
+    "The full plan with per-item detail, risks R1-R7 and decisions D1-D5 lives in .agents/tasks/subscribe-upgrade/plan.md — read it."
+  ]
+}

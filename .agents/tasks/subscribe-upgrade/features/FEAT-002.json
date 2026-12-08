@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "PART 2 — Real-time UTR approval loop: (a) new GET /api/subscription/status endpoint, (b) polling in the subscribe page, (c) rejection email, (d) approve/reject notifications in the payments API. Depends on FEAT-001 (the page already exists in its new form). Full item detail: plan.md items 4-6.",
+  "status": "completed",
+  "steps": [
+    "Read .agents/tasks/subscribe-upgrade/context.json, .agents/tasks/subscribe-upgrade/plan.md (PART 2 section, items 4-6), app/(auth)/subscribe/page.tsx (modified by FEAT-001), app/api/super-admin/payments/[id]/route.ts, lib/server/email.ts, lib/server/notification-service.ts (createNotification export), lib/server/models.ts (NOTIFICATION_TYPES_OWNER contains subscription_approved and subscription_rejected already — no model change needed).",
+    "Create app/api/subscription/status/route.ts: `export const dynamic = 'force-dynamic'`; withApiHandler + requireRole(['institute_owner']) + ensureMongoConnected(); SubscriptionPaymentModel.findOne({ instituteId: ctx.institute._id }).sort({ createdAt: -1 }).lean() to get the most recent payment; InstituteModel.findById(ctx.institute._id).lean() for fresh subscription fields; return { status: payment?.status ?? 'none', subscriptionStatus, subscriptionExpiresAt (ISO string or null), paymentId: payment?._id.toString() ?? null, planId: payment?.planId ?? null, billingCycle: payment?.billingCycle ?? null, rejectionReason: payment?.rejectionReason ?? null }.",
+    "Add polling in app/(auth)/subscribe/page.tsx: when utrSuccessMsg is set, start setInterval(8000) calling GET /api/subscription/status; pending → show pulsing 'Verifying payment — we'll notify you here when approved' indicator (animated dot using animate-pulse + existing PiSpinner or CSS pulse); approved → show green success banner, await refresh(), setTimeout 2000ms, router.replace('/dashboard'), clearInterval; rejected → show red banner with rejectionReason, clearInterval, plus a '← Choose a different way to pay' link back to router.push('/subscribe?plan=X&cycle=Y'); cleanup interval in a useEffect return and before navigation (risk R3).",
+    "Add sendPaymentRejectionEmail in lib/server/email.ts: parameters { to, instituteName, planName, billingCycle, amountPaid, utrNumber, rejectionReason }; amber/red theme (#B45309 / #B3432D); use wrapEmailLayout; heading 'Payment Not Verified'; body shows institute name, plan, amount, UTR number, rejection reason in bold; CTA 'Submit New Payment' button linking to `${process.env.NEXT_PUBLIC_APP_URL}/subscribe`. Export it.",
+    "In app/api/super-admin/payments/[id]/route.ts reject branch: after payment.save(), fire-and-forget sendPaymentRejectionEmail (guarded by isEmailConfigured() — same pattern as approve branch). In BOTH approve and reject branches: MembershipModel.findOne({ instituteId: payment.instituteId, role: 'institute_owner', status: 'active' }).lean(); if found, fire-and-forget createNotification({ instituteId: payment.instituteId, recipientUserId: owner.userId, type: 'subscription_approved'/'subscription_rejected', title, message, link, severity }) (risk R4 — fire-and-forget with .catch()). Import createNotification from lib/server/notification-service. Approve: type subscription_approved, severity success, link /dashboard. Reject: type subscription_rejected, severity warning, link /subscribe.",
+    "Run npm run build — zero errors."
+  ],
+  "acceptance_criteria": [
+    "npm run build passes with zero TypeScript/ESLint errors",
+    "GET /api/subscription/status (authenticated as institute_owner) returns { status, subscriptionStatus, subscriptionExpiresAt, paymentId, planId, billingCycle, rejectionReason } — { status: 'none' } when no payment exists",
+    "Subscribe page: after UTR submission, pulsing indicator visible; super-admin approves → within ~8s the page shows approval banner, refreshes session, redirects to /dashboard",
+    "Super-admin rejects → red banner with rejectionReason appears on subscribe page within ~8s, polling stops, page does NOT redirect",
+    "Rejection email: sendPaymentRejectionEmail sends amber/red email with UTR, plan, reason, and 'Submit New Payment' CTA linking to /subscribe",
+    "Approve triggers subscription_approved Notification doc for the institute_owner user with severity success",
+    "Reject triggers subscription_rejected Notification doc for the institute_owner user with severity warning",
+    "Existing approve/reject API behavior (payment.status update, institute update, receipt email on approve) is completely unchanged",
+    "Nothing is committed"
+  ],
+  "verification": [
+    "npm run build (must exit 0)",
+    "Manual: submit UTR via subscribe page → submit button shows success banner + pulsing indicator; go to super-admin payments and approve → subscribe page detects approved and redirects to /dashboard within 8s; test rejection separately → red banner shows reason"
+  ],
+  "blocked_reason": null,
+  "findings": "New GET /api/subscription/status returns { status, subscriptionStatus, subscriptionExpiresAt, paymentId, planId, billingCycle, rejectionReason } for institute_owner role; exports dynamic='force-dynamic'. Subscribe page gains pollStatus state ('idle'|'pending'|'approved'|'rejected') and rejectionReason state; a useEffect keyed on utrSuccessMsg starts an 8s setInterval, clears on approved/rejected/unmount (risk R3 handled via navigated flag). UTR section now shows: pulsing blue indicator while pending, green approved banner before redirect, red rejected banner with reason + 'Choose a different way to pay' reset button. sendPaymentRejectionEmail added to lib/server/email.ts (amber/red theme, UTR/plan/reason/CTA). Payments API reject branch: fires sendPaymentRejectionEmail fire-and-forget; both approve and reject branches look up owner membership and fire createNotification (subscription_approved/subscription_rejected) fire-and-forget with .catch() (risk R4). mongoose import added to payments route for type annotation. Build: npm run build passes zero TypeScript errors, /api/subscription/status appears in route list."
+}

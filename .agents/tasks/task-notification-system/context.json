@@ -1,0 +1,33 @@
+{
+  "project_type": "Next.js 16 App Router + MongoDB (Mongoose) multi-tenant education CRM",
+  "language": "TypeScript (strict), React 19 client components",
+  "build_system": "npm; `npm run build` (next build, full type check), `npm run dev` (port 3000, needs MONGODB_URI + AUTH_SECRET in .env, already configured). node_modules installed.",
+  "test_framework": "none — verification is `npm run build` plus manual API/flow testing with `npm run dev` (or `next start`) against the real MongoDB Atlas instance. `npm run lint` exists but has pre-existing repo-wide style errors; do not treat as gating.",
+  "build_command": "npm run build",
+  "test_command": "npm run build (then manual flows under npm run dev)",
+  "verification_instructions": "1) `npm run build` must pass with zero TypeScript errors. 2) Start dev server, walk the flows listed in each FEAT's verification using fetch/curl and browser (cookies for authed routes exist in repo root: cookies.txt, cookies_owner.txt). 3) Clean up any test records created in MongoDB. 4) Leave ALL changes uncommitted in the working tree.",
+  "snapshot_or_generated_files": "null",
+  "environment_constraints": "DO NOT COMMIT — the task requires all changes left uncommitted in the working tree. Do not modify any existing Mongoose schema (User, Student, Membership, Institute, StudentFee, Announcement, Batch...) — only ADD the Notification model. Keep the legacy derived notification behavior working (?mode=legacy / ?legacy=true / ?counts=true). No SSE/websockets — 60s polling only. All createNotification calls must be failure-isolated (try/catch or fire-and-forget .catch) so the main action never breaks. Windows/bash shell.",
+  "contribution_requirements": "No AGENTS.md/CONTRIBUTING.md. Follow existing code conventions: withApiHandler + ApiError wrappers in API routes, getOrCreateModel pattern in models.ts, ensureMongoConnected() at service entry, lean() queries, react-icons (Pi*) for icons, CSS token vars (var(--color-*)).",
+  "key_patterns": "API route shape: `export async function GET(req: NextRequest) { return withApiHandler(async () => { const ctx = await requireAuthWithOnboarding(); ... }) }`. Roles via ctx.role. Institute scoping via withInstituteScope(ctx, filter) from lib/server/tenant.ts. Models registered through getOrCreateModel<T, Model<T>>(name, schema). Announcement targets: all | students | staff | specific_batch | specific_student (validation.ts line ~474). Notification items for UI: { id, type, title, message, severity, link?, readAt, createdAt }. Derived legacy service uses severity 'danger'; new persisted model uses 'error'.",
+  "relevant_files": [
+    "lib/server/models.ts (ADD Notification model only)",
+    "lib/server/notification-service.ts (ADD helpers, keep derived fns)",
+    "app/api/notifications/route.ts (rework GET, add PATCH)",
+    "app/api/auth/register-student/route.ts (emit new_admission_request)",
+    "app/api/students/approvals/route.ts (emit approved/rejected)",
+    "lib/server/fee-service.ts (recordPayment emissions)",
+    "lib/server/batch-transfer-service.ts (transferStudent emission)",
+    "lib/server/announcement-service.ts (fan-out + export toPublicAnnouncement)",
+    "app/api/announcements/route.ts (announcement create route, read-only reference)",
+    "components/shared/Topbar.tsx (rework bell)",
+    "app/(portal)/PortalLayoutClient.tsx (add portal bell)",
+    "app/(portal)/portal/announcements/page.tsx (rewrite with real data)",
+    "app/api/portal/announcements/route.ts (new)",
+    "app/api/portal/me/route.ts (portal route pattern reference)",
+    "lib/server/portal-service.ts (getOwnStudent)",
+    "lib/server/roles.ts (role enums)",
+    "lib/server/auth.ts (requireAuth / requireAuthWithOnboarding)"
+  ],
+  "directory_structure": "app/api/* = REST routes (withApiHandler wrapped). app/(dashboard) = owner/staff UI incl. components/shared/Topbar. app/(portal) = student portal (own layout client, no Topbar). lib/server = services, models, auth, tenant scoping. lib = shared client helpers. components/shared = shared UI. .agents/tasks = workflow artifacts (not part of the app)."
+}

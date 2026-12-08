@@ -1,0 +1,32 @@
+{
+  "project_type": "Next.js 15 (App Router) + MongoDB + TypeScript multi-tenant SaaS CRM for coaching institutes",
+  "language": "TypeScript",
+  "build_system": "Next.js with npm. next build compiles everything. No separate bundler step.",
+  "test_framework": "No automated test suite. Verification is: npm run build must succeed with zero TypeScript errors.",
+  "build_command": "npm run build",
+  "test_command": "npm run build",
+  "verification_instructions": "Run `npm run build` from the workspace root c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm. Build must complete with exit code 0 and no TypeScript type errors. If build fails, fix all reported errors before finishing the FEAT.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows environment. Use forward slashes or escaped backslashes in paths. Do NOT start or restart the dev server. All changes must leave the codebase buildable.",
+  "contribution_requirements": "No AGENTS.md found. Follow existing code style: 'use client' at top of client components, Tailwind CSS utility classes with CSS variable tokens like var(--color-ink), no new dependencies unless absolutely necessary.",
+  "key_patterns": "- API routes use withApiHandler() wrapper and requireAuthWithOnboarding() for auth. - Service layer is in lib/server/*-service.ts files. - Client auth state via useAuth() hook from lib/auth.tsx — user.instituteLogo maps to institute.logoUrl from session. user.subscriptionPlan and user.subscriptionStatus are available. - Plans config in lib/plans.ts: free_trial, starter, growth, enterprise. hasPlanFeature() checks plan gating. - Topbar.tsx uses user from useAuth(). The 'Main' badge is a hardcoded span. - MembershipModel.find() needs role filter to exclude 'student' memberships. - Attendance records: batch.studentIds populated with photoUrl field. - Follow-up creation: validation requires either leadId OR studentId (refine check). The UI sends neither if user just types subject+scheduledAt, causing silent failure.",
+  "relevant_files": [
+    "lib/server/attendance-service.ts",
+    "lib/server/faculty-service.ts",
+    "lib/server/portal-service.ts",
+    "lib/server/followup-service.ts",
+    "lib/server/validation.ts",
+    "lib/plans.ts",
+    "lib/auth.tsx",
+    "components/shared/Topbar.tsx",
+    "app/(dashboard)/attendance/page.tsx",
+    "app/(dashboard)/fees/page.tsx",
+    "app/(dashboard)/students/[id]/page.tsx",
+    "app/(dashboard)/followups/page.tsx",
+    "app/(portal)/portal/fees/page.tsx",
+    "app/api/fees/[studentId]/receipt/route.ts",
+    "app/api/batch-transfer/route.ts",
+    "app/api/followups/route.ts"
+  ],
+  "directory_structure": "app/(dashboard)/ — owner dashboard pages. app/(portal)/portal/ — student-facing portal pages. app/api/ — API routes. lib/server/ — server-side services, models, auth. components/shared/ — shared layout components (Topbar, Sidebar). lib/auth.tsx — client AuthProvider + useAuth hook."
+}

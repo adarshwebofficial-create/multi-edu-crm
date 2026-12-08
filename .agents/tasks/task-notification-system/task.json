@@ -1,0 +1,7 @@
+{
+  "task_id": "task-notification-system",
+  "task_description": "Build a complete persisted notification system for the Next.js + MongoDB education CRM: Notification model, notification service helpers, persisted GET + PATCH /api/notifications, event emission at all action points (registration, approval, payment, batch transfer, announcement fan-out), owner Topbar rework, student portal bell, and a student-facing announcements API + page. All changes stay UNCOMMITTED.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

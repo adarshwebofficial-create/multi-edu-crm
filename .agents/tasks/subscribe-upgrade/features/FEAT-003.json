@@ -1,0 +1,26 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "PART 3 — Receipt email redesign in lib/server/email.ts (the ONLY file): (a) add the logo to wrapEmailLayout, (b) redesign sendPaymentReceiptEmail keeping its exact exported signature. Full item detail: plan.md items 7-8 (risks R1, decision D5).",
+  "status": "completed",
+  "steps": [
+    "Read .agents/tasks/subscribe-upgrade/plan.md (PART 3 section, items 7-8) and the entire lib/server/email.ts file, paying attention to wrapEmailLayout (module-private, used by ALL emails — OTP, trial, receipt; keep changes additive) and sendPaymentReceiptEmail's call sites: app/api/super-admin/payments/[id]/route.ts (approve branch) and wherever the Cashfree activation path calls it (search the repo for 'sendPaymentReceiptEmail' to find all callers — do NOT change their arguments).",
+    "In wrapEmailLayout: above the existing 'Expecto EduCRM' text in the dark #161618 header, add <img src=\"${process.env.NEXT_PUBLIC_APP_URL}/logo.png\" alt=\"Expecto EduCRM\" style=\"height:36px;max-height:36px;display:block;border:0;outline:none;\" />; when NEXT_PUBLIC_APP_URL is unset, keep the text-only header (build the header HTML conditionally so OTP/trial emails never break — risk R1).",
+    "Redesign sendPaymentReceiptEmail (identical signature): (1) dark hero strip with logo + 'Payment Receipt' label; (2) large green CSS checkmark circle (table cell with border-radius:50%; background:#E8F7EE; color:#1B9E4B; width/height ~56px; font-size:26px; containing '✓') next to a 'Payment Successful' heading; (3) institute name in #0A84FF; (4) receipt card with Plan (bold), Amount (extra-large font-size:34px; color:#0A84FF; '₹X'), Transaction ID (monospace gray pill: background:#F2F2F7; border-radius:8px; padding:4px 10px; font-family:monospace), 'Valid from → till' row, billing cycle row; (5) 2-column <table> of '✓ feature' rows for the first 3-4 features; (6) 'Go to Dashboard →' CTA button (background:#0A84FF; color:#FFF; padding:12px 24px; border-radius:10px;) linking to `${process.env.NEXT_PUBLIC_APP_URL}/dashboard`; (7) the layout footer keeps the support email.",
+    "Run npm run build — zero errors. Confirm no other file changed."
+  ],
+  "acceptance_criteria": [
+    "npm run build passes with zero TypeScript/ESLint errors",
+    "wrapEmailLayout renders an <img> logo (36px, from NEXT_PUBLIC_APP_URL + '/logo.png') above the 'Expecto EduCRM' text in the dark header, with a text-only fallback when the env is unset",
+    "sendPaymentReceiptEmail's exported signature and call sites are unchanged",
+    "Receipt email has: logo, 'Payment Receipt' label, green checkmark circle, 'Payment Successful' heading, blue institute name, large blue amount, monospace transaction pill, valid-from→till row, 2-col feature grid, dashboard CTA button",
+    "OTP and trial emails still render (additive-only change to shared layout)",
+    "Nothing is committed"
+  ],
+  "verification": [
+    "npm run build (must exit 0)",
+    "If SMTP is configured in the dev environment: approve a UTR payment and inspect the received email; otherwise verify the generated HTML by temporarily logging the html string (do NOT leave console.log in committed code — remove it after checking)"
+  ],
+  "blocked_reason": null,
+  "findings": "FEAT-003 done in lib/server/email.ts (only file touched by this step). (a) wrapEmailLayout now builds a conditional 36px logo <img> from ${NEXT_PUBLIC_APP_URL}/logo.png above the 'Expecto EduCRM' wordmark in the dark #161618 header; when NEXT_PUBLIC_APP_URL is unset the header falls back to the original text-only markup, so OTP/trial/rejection emails keep rendering (R1). (b) sendPaymentReceiptEmail fully redesigned with identical exported signature (call sites in app/api/super-admin/payments/[id]/route.ts and the Cashfree activation path unchanged): 'Payment Receipt' pill label, 56px green checkmark circle (#E8F7EE/#1B9E4B) beside 'Payment Successful' heading, institute name in #0A84FF, receipt card with bold plan row, 34px blue amount, monospace gray transaction pill (#F2F2F7, radius 8px), 'Validity: paidAt → validTill' row, billing-cycle row, 2-column feature grid (first 4 features), 'Go to Dashboard →' CTA (#0A84FF, radius 10px) linking to ${NEXT_PUBLIC_APP_URL}/dashboard; layout footer support email preserved. Feature grid uses slice(0,4) and fills the right cell empty on odd counts. npm run build passed with zero TS/ESLint errors. Nothing committed. Dev SMTP visual check of the actual email not run in this step (no SMTP trigger executed); build + code review used as the gate."
+}

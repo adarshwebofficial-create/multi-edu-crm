@@ -1,0 +1,7 @@
+{
+  "task_id": "task-subscribe-upgrade",
+  "task_description": "4-part upgrade: subscribe page two-step flow with Free Trial card, real-time UTR approval polling + rejection email + subscription notifications, receipt email redesign with logo, super-admin user detail page. All changes stay UNCOMMITTED in the main worktree.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}
