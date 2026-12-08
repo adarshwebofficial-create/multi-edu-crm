@@ -337,6 +337,29 @@ export async function loginWithPassword(
     });
   }
 
+  // super_admin has no instituteId — bypass institute lookup and create a
+  // synthetic session so the super-admin panel can function.
+  if (membership.role === "super_admin") {
+    user.lastLoginAt = new Date();
+    await user.save();
+    const userWithToken = await UserModel.findById(user._id).select("+tokenVersion").lean().exec();
+    const token = await createSession({
+      userId: user._id.toString(),
+      membershipId: membership._id.toString(),
+      instituteId: "super_admin",
+      role: "super_admin",
+      tokenVersion: (userWithToken as any)?.tokenVersion || 0,
+    });
+    await setSessionCookie(token);
+    logger.info("Super admin logged in", { userId: user._id.toString() });
+    return {
+      user: toPublicUser(user),
+      institute: { id: "super_admin", name: "Expecto Platform", slug: "super-admin", onboardingCompleted: true } as any,
+      role: "super_admin",
+      roleLabel: "Super Admin",
+    };
+  }
+
   const institute = await InstituteModel.findById(membership.instituteId).exec();
   if (!institute || institute.status !== "active") {
     throw ApiError.Forbidden("Your institute is not active.", {

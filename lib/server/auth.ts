@@ -123,9 +123,12 @@ export async function requireAuth(): Promise<AuthenticatedContext> {
     user = u;
     membership = m;
     if (membership) {
-      institute = await InstituteModel.findById(
-        new mongoose.Types.ObjectId((membership as IMembership).instituteId as unknown as string)
-      ).exec();
+      // super_admin has no real instituteId — skip institute lookup
+      if ((membership as IMembership).role !== "super_admin" && (membership as IMembership).instituteId) {
+        institute = await InstituteModel.findById(
+          new mongoose.Types.ObjectId((membership as IMembership).instituteId as unknown as string)
+        ).exec();
+      }
     }
   } catch (err) {
     logger.error("requireAuth DB lookup failed", {
@@ -153,20 +156,25 @@ export async function requireAuth(): Promise<AuthenticatedContext> {
     !membership ||
     membership.status !== "active" ||
     membership.userId.toString() !== sess.userId ||
-    membership.instituteId.toString() !== sess.instituteId ||
+    (membership.role !== "super_admin" && membership.instituteId?.toString() !== sess.instituteId) ||
     membership.role !== sess.role
   ) {
     await clearSessionCookie();
     throw ApiError.Unauthorized("Session membership is not valid.");
   }
-  if (!institute || institute.status !== "active") {
+  if (membership.role !== "super_admin" && (!institute || institute.status !== "active")) {
     await clearSessionCookie();
     throw ApiError.Unauthorized("Institute is not active.");
   }
 
+  // For super_admin, create a synthetic institute object
+  if (membership.role === "super_admin" && !institute) {
+    institute = { _id: "super_admin", name: "Expecto Platform", slug: "super-admin", status: "active", onboardingCompleted: true } as any;
+  }
+
   const ctx: AuthenticatedContext = {
     user,
-    institute,
+    institute: institute!,
     membership,
     role: sess.role as MembershipRole,
     session: sess,
