@@ -14,7 +14,7 @@ const PUBLIC_PATHS = new Set([
   "/reset-password",
 ]);
 
-const PORTAL_PREFIX = "/portal";
+const PORTAL_PREFIX = "/portal"; // Covers /portal/exams, /portal/attendance, etc. — all protected.
 const API_PREFIX = "/api";
 const PUBLIC_API_PREFIXES = [
   "/api/auth/login",

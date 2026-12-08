@@ -8,6 +8,7 @@ import {
   PiGraduationCap, PiCalendarCheck, PiCurrencyInr,
   PiExam, PiBell, PiBook, PiFileText, PiSignOut,
   PiInfo, PiWarning, PiXCircle, PiCheckCircle,
+  PiListChecks,
 } from "react-icons/pi";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { useAuth } from "@/lib/auth";
@@ -80,6 +81,7 @@ const navItems = [
   { label: "Overview",      href: "/portal",               icon: <PiGraduationCap size={18} /> },
   { label: "Attendance",    href: "/portal/attendance",    icon: <PiCalendarCheck size={18} /> },
   { label: "My Fees",       href: "/portal/fees",          icon: <PiCurrencyInr size={18} /> },
+  { label: "Exams",         href: "/portal/exams",         icon: <PiListChecks size={18} /> },
   { label: "Results",       href: "/portal/results",       icon: <PiExam size={18} /> },
   { label: "Documents",     href: "/portal/documents",     icon: <PiFileText size={18} /> },
   { label: "Materials",     href: "/portal/materials",     icon: <PiBook size={18} /> },
