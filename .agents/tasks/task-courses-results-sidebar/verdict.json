@@ -1,0 +1,7 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    "API READ_ROLES includes counselor and accountant for /api/courses — ROLE_NAV correctly excludes both roles from /courses, but READ_ROLES in app/api/courses/route.ts and app/api/courses/[id]/route.ts allows them to call the API. Remove counselor and accountant from READ_ROLES in both route files, or document the deliberate intent."
+  ],
+  "reviewDoc": ".agents/tasks/task-courses-results-sidebar/2025-07-10-review.md"
+}
