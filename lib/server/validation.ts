@@ -519,3 +519,25 @@ export const bulkStudentActionSchema = z.object({
   value: z.string().optional(),
 });
 export type BulkStudentActionInput = z.infer<typeof bulkStudentActionSchema>;
+
+// ── Course Schemas ────────────────────────────────────────────────────────────
+
+export const courseCreateSchema = z.object({
+  name: z.string().trim().min(1, "Course name is required.").max(100, "Course name is too long."),
+  code: z.string().trim().max(30, "Course code is too long.").optional().or(z.literal("")),
+  description: z.string().trim().max(500, "Description is too long.").optional().or(z.literal("")),
+  subjects: z.array(z.string().trim()).default([]),
+  durationMonths: z.coerce.number().int().min(1).max(60).optional(),
+  feeAmount: z.coerce.number().min(0, "Fee amount cannot be negative.").default(0),
+  status: z.enum(["active", "archived"]).default("active"),
+});
+export type CourseCreateInput = z.infer<typeof courseCreateSchema>;
+
+export const courseUpdateSchema = courseCreateSchema.partial();
+export type CourseUpdateInput = z.infer<typeof courseUpdateSchema>;
+
+export const courseListQuerySchema = z.object({
+  search: z.string().trim().max(200).optional().or(z.literal("")),
+  status: z.enum(["active", "archived"]).optional(),
+});
+export type CourseListQuery = z.infer<typeof courseListQuerySchema>;

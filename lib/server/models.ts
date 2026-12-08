@@ -1935,3 +1935,93 @@ export const PlanConfigModel = getOrCreateModel<IPlanConfig, Model<IPlanConfig>>
   "PlanConfig",
   PlanConfigSchema
 );
+
+// ── Course Model ──────────────────────────────────────────────────────────────
+
+export const COURSE_STATUSES = ["active", "archived"] as const;
+export type CourseStatusType = (typeof COURSE_STATUSES)[number];
+
+export interface ICourse extends Document {
+  instituteId: mongoose.Types.ObjectId;
+  name: string;
+  code?: string;
+  description?: string;
+  subjects?: string[];
+  durationMonths?: number;
+  feeAmount: number;
+  status: CourseStatusType;
+  createdBy?: mongoose.Types.ObjectId;
+  updatedBy?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const CourseSchema = new Schema<ICourse>(
+  {
+    instituteId: {
+      type: Schema.Types.ObjectId,
+      ref: "Institute",
+      required: [true, "Course must belong to an institute."],
+      index: true,
+    },
+    name: {
+      type: String,
+      required: [true, "Course name is required."],
+      trim: true,
+      maxlength: [100, "Course name is too long."],
+    },
+    code: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: [30, "Course code is too long."],
+    },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: [500, "Description is too long."],
+    },
+    subjects: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
+    durationMonths: {
+      type: Number,
+      min: [1, "Duration must be at least 1 month."],
+      max: [60, "Duration cannot exceed 60 months."],
+    },
+    feeAmount: {
+      type: Number,
+      default: 0,
+      min: [0, "Fee amount cannot be negative."],
+    },
+    status: {
+      type: String,
+      enum: {
+        values: COURSE_STATUSES as unknown as string[],
+        message: "Invalid course status.",
+      },
+      default: "active",
+      index: true,
+    },
+    createdBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+    },
+    updatedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+    },
+  },
+  { timestamps: true }
+);
+
+CourseSchema.index({ instituteId: 1, status: 1 });
+CourseSchema.index({ instituteId: 1, createdAt: -1 });
+
+export const CourseModel = getOrCreateModel<ICourse, Model<ICourse>>(
+  "Course",
+  CourseSchema
+);
