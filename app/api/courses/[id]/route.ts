@@ -4,7 +4,7 @@ import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import { courseUpdateSchema } from "@/lib/server/validation";
 import { getCourse, updateCourse, deleteCourse } from "@/lib/server/course-service";
 
-const READ_ROLES = ["institute_owner", "admin", "counselor", "teacher", "accountant", "super_admin"];
+const READ_ROLES = ["institute_owner", "admin", "teacher", "super_admin"];
 const WRITE_ROLES = ["institute_owner", "admin", "super_admin"];
 
 export async function GET(
