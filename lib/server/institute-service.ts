@@ -1,6 +1,6 @@
 import slugify from "slugify";
 import { AuthenticatedContext, toPublicInstitute, PublicInstituteInfo } from "./auth";
-import { InstituteModel } from "./models";
+import { InstituteModel, UserModel } from "./models";
 import { ApiError } from "./errors";
 import { logger } from "./logger";
 import {
@@ -170,6 +170,14 @@ export async function completeInstituteOnboarding(
   if (!updated) {
     throw ApiError.Internal("Could not complete onboarding.");
   }
+
+  // Also persist the phone number on the owner's UserModel so it shows
+  // up in super-admin and anywhere else that reads user.phone directly.
+  await UserModel.findByIdAndUpdate(
+    ctx.user._id,
+    { $set: { phone: data.phone.trim() } },
+    { runValidators: false }
+  ).exec();
 
   logger.info("Institute onboarding completed", {
     instituteId,
