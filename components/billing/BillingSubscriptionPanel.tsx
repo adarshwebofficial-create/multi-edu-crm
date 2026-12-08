@@ -6,14 +6,10 @@ import { Input } from "@/components/ui/input";
 import {
   PiCheck,
   PiCopy,
-  PiDeviceMobile,
-  PiQrCode,
   PiShieldCheck,
   PiSpinner,
-  PiClock,
   PiXCircle,
   PiCheckCircle,
-  PiArrowSquareOut,
 } from "react-icons/pi";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
@@ -463,261 +459,108 @@ export function BillingSubscriptionPanel() {
         </div>
       </div>
 
-      {/* ── Section 3: Discount Code & Direct UPI Payment ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Discount Code & Payment Summary */}
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded p-5 space-y-4">
-          <div>
-            <h4 className="font-heading font-700 text-sm text-slate-900 mb-1">Order Summary & Discount</h4>
-            <p className="text-xs text-slate-500">Apply an official coupon or voucher code before paying</p>
-          </div>
-
-          {/* Discount Input & Verify Button */}
-          <div>
-            <label className="block text-xs font-mono text-slate-600 mb-1">Discount / Voucher Code</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="e.g. WELCOME20, DIWALI50"
-                value={discountCodeInput}
-                onChange={(e) => {
-                  setDiscountCodeInput(e.target.value.toUpperCase());
-                  if (discountError) setDiscountError(null);
-                }}
-                disabled={!!discountResult}
-                className="flex-1 h-9 px-3 text-xs font-mono uppercase bg-white border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-blue-600 disabled:bg-slate-50"
-              />
-              {discountResult ? (
-                <button
-                  type="button"
-                  onClick={handleRemoveDiscount}
-                  className="px-3 h-9 text-xs font-heading font-600 text-red-600 hover:text-red-700 border border-red-200 rounded hover:bg-red-50 transition-colors"
-                >
-                  Remove
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleVerifyDiscount}
-                  disabled={verifyingDiscount || !discountCodeInput.trim()}
-                  className="px-4 h-9 text-xs font-heading font-600 bg-slate-900 text-white rounded hover:bg-slate-800 disabled:opacity-50 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  {verifyingDiscount ? (
-                    <>
-                      <PiSpinner size={13} className="animate-spin" />
-                      Verifying…
-                    </>
-                  ) : (
-                    "Verify Code"
-                  )}
-                </button>
-              )}
-            </div>
-
-            {/* Verification Feedback */}
-            {discountResult && (
-              <div className="mt-2 p-2 bg-emerald-50 border border-emerald-200 rounded text-xs text-emerald-800 flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <PiCheckCircle size={15} className="text-emerald-600" />
-                  Code <strong className="font-mono">{discountResult.code}</strong> applied ({discountResult.message})
-                </span>
-                <span className="font-mono font-bold">-₹{discountResult.discountAmount}</span>
-              </div>
-            )}
-
-            {discountError && (
-              <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-xs text-red-700 flex items-center gap-1.5">
-                <PiXCircle size={15} className="text-red-600 flex-shrink-0" />
-                <span>{discountError}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Pricing Calculation Breakdown */}
-          <div className="border-t border-slate-100 pt-3 space-y-2 text-xs">
-            <div className="flex justify-between text-slate-600">
-              <span>{planInfo.name} Plan ({billingCycle})</span>
-              <span className="font-mono">₹{basePrice.toLocaleString("en-IN")}</span>
-            </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-emerald-700 font-medium">
-                <span>Discount Applied</span>
-                <span className="font-mono">-₹{discountAmount.toLocaleString("en-IN")}</span>
-              </div>
-            )}
-            <div className="flex justify-between text-slate-900 font-heading font-700 text-sm pt-2 border-t border-slate-100">
-              <span>Total Payable Amount</span>
-              <span className="font-mono text-base text-blue-700">₹{finalPayable.toLocaleString("en-IN")}</span>
-            </div>
-          </div>
-
-          {/* Cashfree Instant Checkout + Mobile Direct UPI Intent Button */}
-          <div className="pt-2 space-y-2.5">
-            {subData?.cashfreeEnabled && (
-              <>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={handlePayWithCashfree}
-                  disabled={payingCashfree}
-                  icon={payingCashfree ? <PiSpinner size={15} className="animate-spin" /> : <PiShieldCheck size={16} />}
-                  className="w-full"
-                >
-                  {payingCashfree
-                    ? "Processing Cashfree Payment…"
-                    : `Pay ₹${finalPayable.toLocaleString("en-IN")} Instantly (Cashfree)`}
-                </Button>
-                {cashfreeStatusMsg && (
-                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-1.5">
-                    <PiCheckCircle size={15} className="text-emerald-600 flex-shrink-0" />
-                    <span>{cashfreeStatusMsg}</span>
-                  </div>
-                )}
-                {cashfreeErrorMsg && (
-                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-1.5">
-                    <PiXCircle size={15} className="text-red-600 flex-shrink-0" />
-                    <span>{cashfreeErrorMsg}</span>
-                  </div>
-                )}
-              </>
-            )}
-
-            <a
-              href={upiIntentUrl}
-              className="w-full h-10 px-4 rounded-xl bg-black/[0.045] hover:bg-black/[0.08] text-[var(--color-ink)] font-heading font-600 text-xs flex items-center justify-center gap-2 transition-colors"
-            >
-              <PiDeviceMobile size={16} />
-              <span>Pay ₹{finalPayable.toLocaleString("en-IN")} via UPI App (Manual UTR)</span>
-            </a>
-            <p className="text-[11px] text-slate-400 text-center">
-              {subData?.cashfreeEnabled
-                ? "Use Cashfree above for instant 2-second activation without entering UTR."
-                : "Tap above if on mobile to launch your UPI app with pre-filled amount."}
-            </p>
-          </div>
-        </div>
-
-        {/* Right: Desktop QR & Manual UPI Transfer Details */}
-        <div className="lg:col-span-6 apple-card p-5 flex flex-col justify-between">
-          <div>
-            <h4 className="font-heading font-700 text-[15px] text-[var(--color-ink)] mb-1">UPI Transfer / Scan QR</h4>
-            <p className="text-xs text-[var(--color-ink-muted)]">Scan from any UPI app or transfer directly to our UPI ID</p>
-
-            <div className="mt-5 flex flex-col items-center gap-4">
-              {/* Full QR Code Container */}
-              <div className="w-44 h-44 border border-black/[0.07] rounded-2xl p-3 bg-white flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.05)]">
-                <img
-                  src={qrCodeUrl}
-                  alt="UPI QR Code"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-
-              {/* Direct UPI Account Details below QR */}
-              <div className="w-full bg-black/[0.025] border border-black/[0.05] rounded-2xl p-3.5 space-y-3 text-xs">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[var(--color-ink-muted)] block text-[11px] font-500">Payee Name</span>
-                    <span className="font-heading font-600 text-[13px] text-[var(--color-ink)]">{payeeName}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[var(--color-ink-muted)] block text-[11px] font-500">Exact Transfer Amount</span>
-                    <span className="font-mono font-700 text-[15px] text-[#007AFF] tabular-nums">
-                      ₹{finalPayable.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="pt-2.5 border-t border-black/[0.05]">
-                  <span className="text-[var(--color-ink-muted)] block text-[11px] font-500 mb-1.5">Official UPI ID</span>
-                  <div className="flex items-center justify-between gap-2 w-full bg-white border border-black/[0.07] rounded-[11px] pl-3 pr-1.5 py-1.5 shadow-2xs">
-                    <code className="font-mono text-xs text-[var(--color-ink)] truncate min-w-0 select-all">
-                      {upiId}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={handleCopyUpi}
-                      className={cn(
-                        "flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-[11px] font-heading font-600 flex-shrink-0 transition-all active:scale-95 cursor-pointer",
-                        copiedUpi
-                          ? "bg-[#34C759]/15 text-[#248A3D]"
-                          : "bg-black/[0.04] text-[var(--color-ink-secondary)] hover:bg-[#007AFF] hover:text-white"
-                      )}
-                      title="Copy UPI ID"
-                    >
-                      {copiedUpi ? <PiCheck size={12} /> : <PiCopy size={12} />}
-                      <span>{copiedUpi ? "Copied" : "Copy"}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-[var(--color-hairline)] flex items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
-            <PiShieldCheck size={16} className="text-[var(--color-ink-secondary)] flex-shrink-0" />
-            <span>Direct bank-to-bank transfer. No third-party wallet deduction.</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Section 4: UTR / Reference ID Submission ── */}
+      {/* ── Section 3: Payment ── */}
       <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] p-5 space-y-4">
+        {/* Discount Code */}
         <div>
-          <h4 className="font-heading font-700 text-sm text-[var(--color-ink)] mb-1">Step 2: Submit UTR / Reference ID for Activation</h4>
-          <p className="text-xs text-[var(--color-ink-muted)]">
-            After completing the UPI transfer, enter the 12-digit UTR / Transaction Reference ID from your GPay, PhonePe, or Paytm receipt.
-          </p>
-        </div>
+          <h4 className="font-heading font-700 text-sm text-[var(--color-ink)] mb-0.5">Order Summary & Discount</h4>
+          <p className="text-xs text-[var(--color-ink-muted)] mb-3">Apply a coupon or voucher code before paying</p>
 
-        <form onSubmit={handleSubmitUtr} className="space-y-3">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Enter 12-digit UPI UTR / Reference Number (e.g. 426189012345)"
-                value={utrNumber}
-                onChange={(e) => {
-                  setUtrNumber(e.target.value.replace(/[^a-zA-Z0-9]/g, ""));
-                  if (utrErrorMsg) setUtrErrorMsg(null);
-                }}
-                maxLength={30}
-                required
-                className="w-full h-10 px-3 text-xs font-mono bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-sm)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-light)] transition-all"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submittingUtr || !utrNumber.trim()}
-              className="h-10 px-5 text-xs font-heading font-600 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-[var(--radius-sm)] disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0 shadow-sm hover:scale-[1.02] active:scale-[0.98]"
-            >
-              {submittingUtr ? (
-                <>
-                  <PiSpinner size={14} className="animate-spin" />
-                  Submitting…
-                </>
-              ) : (
-                "Submit Payment Proof"
-              )}
-            </button>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="e.g. WELCOME20, DIWALI50"
+              value={discountCodeInput}
+              onChange={(e) => {
+                setDiscountCodeInput(e.target.value.toUpperCase());
+                if (discountError) setDiscountError(null);
+              }}
+              disabled={!!discountResult}
+              className="flex-1 h-9 px-3 text-xs font-mono uppercase bg-white border border-[var(--color-hairline)] rounded-[var(--radius-sm)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-primary)] disabled:bg-[var(--color-canvas)]"
+            />
+            {discountResult ? (
+              <button type="button" onClick={handleRemoveDiscount}
+                className="px-3 h-9 text-xs font-heading font-600 text-red-600 border border-red-200 rounded-[var(--radius-sm)] hover:bg-red-50 transition-colors">
+                Remove
+              </button>
+            ) : (
+              <button type="button" onClick={handleVerifyDiscount}
+                disabled={verifyingDiscount || !discountCodeInput.trim()}
+                className="px-4 h-9 text-xs font-heading font-600 bg-[var(--color-ink)] text-white rounded-[var(--radius-sm)] hover:opacity-90 disabled:opacity-50 transition-all inline-flex items-center gap-1.5">
+                {verifyingDiscount ? <><PiSpinner size={13} className="animate-spin" /> Verifying…</> : "Verify Code"}
+              </button>
+            )}
           </div>
 
-          {utrSuccessMsg && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded text-xs text-emerald-800 flex items-start gap-2">
-              <PiCheckCircle size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
-              <span>{utrSuccessMsg}</span>
+          {discountResult && (
+            <div className="mt-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-[var(--radius-sm)] text-xs text-emerald-800 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-medium">
+                <PiCheckCircle size={14} className="text-emerald-600 flex-shrink-0" />
+                Code <strong className="font-mono">{discountResult.code}</strong> applied — you save ₹{discountResult.discountAmount}
+              </span>
             </div>
           )}
+          {discountError && (
+            <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded-[var(--radius-sm)] text-xs text-red-700 flex items-center gap-1.5">
+              <PiXCircle size={14} className="text-red-600 flex-shrink-0" />
+              <span>{discountError}</span>
+            </div>
+          )}
+        </div>
 
-          {utrErrorMsg && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded text-xs text-red-700 flex items-start gap-2">
-              <PiXCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
-              <span>{utrErrorMsg}</span>
+        {/* Pricing summary */}
+        <div className="border-t border-[var(--color-hairline)] pt-3 space-y-2 text-xs">
+          <div className="flex justify-between text-[var(--color-ink-secondary)]">
+            <span>{planInfo.name} Plan ({billingCycle})</span>
+            <span className="font-mono">₹{basePrice.toLocaleString("en-IN")}</span>
+          </div>
+          {discountAmount > 0 && (
+            <div className="flex justify-between text-emerald-700 font-medium">
+              <span>Discount Applied</span>
+              <span className="font-mono">-₹{discountAmount.toLocaleString("en-IN")}</span>
             </div>
           )}
-        </form>
+          <div className="flex justify-between text-[var(--color-ink)] font-heading font-700 text-sm pt-2 border-t border-[var(--color-hairline)]">
+            <span>Total Payable</span>
+            <span className="font-mono text-[var(--color-primary)]">₹{finalPayable.toLocaleString("en-IN")}</span>
+          </div>
+        </div>
+
+        {/* Cashfree pay button */}
+        {subData?.cashfreeEnabled ? (
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-heading font-700 border border-emerald-200">
+                <PiShieldCheck size={12} /> Instant Activation — No UTR Needed
+              </span>
+            </div>
+            <Button type="button" variant="primary" size="md"
+              onClick={handlePayWithCashfree} disabled={payingCashfree}
+              icon={payingCashfree ? <PiSpinner size={15} className="animate-spin" /> : <PiShieldCheck size={16} />}
+              className="w-full">
+              {payingCashfree ? "Processing…" : `Pay ₹${finalPayable.toLocaleString("en-IN")} Instantly (Cashfree)`}
+            </Button>
+            <p className="text-[11px] text-[var(--color-ink-muted)] text-center">
+              UPI · Cards · Netbanking · Wallets — plan activates automatically within seconds.
+            </p>
+            {cashfreeStatusMsg && (
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-[var(--radius-sm)] text-xs text-emerald-800 flex items-center gap-1.5">
+                <PiCheckCircle size={14} className="text-emerald-600 flex-shrink-0" />
+                <span>{cashfreeStatusMsg}</span>
+              </div>
+            )}
+            {cashfreeErrorMsg && (
+              <div className="p-2.5 bg-red-50 border border-red-200 rounded-[var(--radius-sm)] text-xs text-red-700 flex items-center gap-1.5">
+                <PiXCircle size={14} className="text-red-600 flex-shrink-0" />
+                <span>{cashfreeErrorMsg}</span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="pt-1 p-3 bg-amber-50 border border-amber-200 rounded-[var(--radius-sm)] text-xs text-amber-800">
+            Instant payment is not configured yet. Please contact support to enable Cashfree.
+          </div>
+        )}
       </div>
 
       {/* ── Section 5: Recent Payment Submissions History ── */}
