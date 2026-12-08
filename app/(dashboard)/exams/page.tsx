@@ -11,7 +11,7 @@ import { PlanLockCard } from "@/components/billing/PlanLockCard";
 import {
   PiPlus, PiTrophy, PiArrowLeft, PiPencilSimple,
   PiFloppyDisk, PiTrash, PiX, PiCheck, PiCalendarBlank,
-  PiArrowUp, PiArrowDown, PiCode, PiTextT,
+  PiArrowUp, PiArrowDown, PiCode, PiTextT, PiSpinner,
 } from "react-icons/pi";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -210,6 +210,9 @@ export default function ExamsPage() {
   const [editingQuestion, setEditingQuestion] = useState<ApiQuestion | null>(null);
   const [questionForm, setQuestionForm] = useState<QuestionForm>(DEFAULT_QUESTION_FORM);
   const [questionSaving, setQuestionSaving] = useState(false);
+  // Draft questions — added locally, saved all at once
+  const [draftQuestions, setDraftQuestions] = useState<(QuestionForm & { draftId: string })[]>([]);
+  const [savingAllDrafts, setSavingAllDrafts] = useState(false);
 
   // Publish state
   const [publishLoading, setPublishLoading] = useState(false);
@@ -509,6 +512,53 @@ export default function ExamsPage() {
     setShowQuestionModal(true);
   }
 
+  // Add current questionForm to local drafts (no API call yet)
+  function handleAddToDraft(e: React.FormEvent) {
+    e.preventDefault();
+    setDraftQuestions((prev) => [...prev, { ...questionForm, draftId: genId() }]);
+    setShowQuestionModal(false);
+    setQuestionForm({ ...DEFAULT_QUESTION_FORM });
+  }
+
+  function removeDraft(draftId: string) {
+    setDraftQuestions((prev) => prev.filter((d) => d.draftId !== draftId));
+  }
+
+  // Save all draft questions to the API in one go
+  async function handleSaveAllDrafts() {
+    if (!currentExam || draftQuestions.length === 0) return;
+    setSavingAllDrafts(true);
+    try {
+      for (const draft of draftQuestions) {
+        const payload: Record<string, unknown> = {
+          type: draft.type,
+          text: draft.text,
+          marks: draft.marks,
+          negativeMarks: draft.negativeMarks,
+          language: draft.language,
+        };
+        if (draft.type === "mcq_single" || draft.type === "mcq_multi") {
+          payload.options = draft.options;
+          payload.correctOptionIds = draft.correctOptionIds;
+        }
+        if (draft.type === "fill") payload.correctAnswers = draft.correctAnswers;
+        if (draft.type === "code") payload.expectedOutput = draft.expectedOutput;
+        await fetch(`/api/exams/${currentExam.id}/questions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+      setDraftQuestions([]);
+      await fetchQuestions(currentExam.id);
+      await fetchExams();
+    } catch {
+      // silent
+    } finally {
+      setSavingAllDrafts(false);
+    }
+  }
+
   function openEditQuestion(q: ApiQuestion) {
     setEditingQuestion(q);
     setQuestionForm({
@@ -774,7 +824,7 @@ export default function ExamsPage() {
             {exams.map((e) => (
               <button
                 key={e.id}
-                onClick={() => { setSelectedExamId(e.id); setShowDetail(true); }}
+                onClick={() => { setSelectedExamId(e.id); setShowDetail(true); setDraftQuestions([]); }}
                 className={cn(
                   "w-full text-left p-3.5 rounded-[var(--radius-sm)] border transition-all select-none",
                   selectedExamId === e.id
@@ -1014,6 +1064,46 @@ export default function ExamsPage() {
                           Add Question
                         </Button>
                       </div>
+
+                      {/* Draft questions — added locally, not yet saved */}
+                      {draftQuestions.length > 0 && (
+                        <div className="bg-amber-50 border border-amber-200 rounded-[var(--radius-md)] p-3 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-heading font-700 text-amber-800">
+                              {draftQuestions.length} question{draftQuestions.length > 1 ? "s" : ""} ready to save
+                            </span>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={savingAllDrafts}
+                              onClick={handleSaveAllDrafts}
+                              icon={savingAllDrafts ? <PiSpinner size={12} className="animate-spin" /> : <PiFloppyDisk size={12} />}
+                            >
+                              {savingAllDrafts ? "Saving…" : `Save All ${draftQuestions.length} Questions`}
+                            </Button>
+                          </div>
+                          <div className="divide-y divide-amber-200">
+                            {draftQuestions.map((d, idx) => (
+                              <div key={d.draftId} className="flex items-center gap-2 py-1.5">
+                                <span className="font-mono text-[10px] text-amber-700 w-5">{questions.length + idx + 1}</span>
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-heading font-600 uppercase flex-shrink-0">
+                                  {d.type.replace("_", " ")}
+                                </span>
+                                <span className="text-xs text-amber-900 flex-1 truncate">{d.text || "(no text)"}</span>
+                                <span className="font-mono text-[10px] text-amber-700 flex-shrink-0">{d.marks}M</span>
+                                <button
+                                  type="button"
+                                  onClick={() => removeDraft(d.draftId)}
+                                  className="text-amber-500 hover:text-red-600 transition-colors flex-shrink-0"
+                                  title="Remove"
+                                >
+                                  <PiX size={13} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {questionsLoading ? (
                         <div className="flex items-center justify-center py-10">
@@ -1438,7 +1528,7 @@ export default function ExamsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleQuestionSave} className="p-5 space-y-4">
+            <form onSubmit={editingQuestion ? handleQuestionSave : handleAddToDraft} className="p-5 space-y-4">
               {/* Type selector */}
               <div>
                 <label className="block text-[10px] font-heading font-600 uppercase tracking-wider text-[var(--color-ink-muted)] mb-1">Question Type *</label>
@@ -1581,7 +1671,7 @@ export default function ExamsPage() {
 
               <div className="flex items-center gap-2 pt-2 border-t border-[var(--color-hairline)]">
                 <Button variant="primary" size="md" className="flex-1" type="submit" disabled={questionSaving}>
-                  {questionSaving ? "Saving..." : editingQuestion ? "Save Changes" : "Add Question"}
+                  {questionSaving ? "Saving..." : editingQuestion ? "Save Changes" : "Add to List →"}
                 </Button>
                 <Button variant="ghost" size="md" type="button" onClick={() => setShowQuestionModal(false)}>Cancel</Button>
               </div>

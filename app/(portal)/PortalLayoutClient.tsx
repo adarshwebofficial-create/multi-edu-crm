@@ -81,7 +81,7 @@ const navItems = [
   { label: "Overview",      href: "/portal",               icon: <PiGraduationCap size={18} /> },
   { label: "Attendance",    href: "/portal/attendance",    icon: <PiCalendarCheck size={18} /> },
   { label: "My Fees",       href: "/portal/fees",          icon: <PiCurrencyInr size={18} /> },
-  { label: "Exams",         href: "/portal/exams",         icon: <PiListChecks size={18} /> },
+  { label: "Tests",         href: "/portal/exams",         icon: <PiListChecks size={18} /> },
   { label: "Results",       href: "/portal/results",       icon: <PiExam size={18} /> },
   { label: "Documents",     href: "/portal/documents",     icon: <PiFileText size={18} /> },
   { label: "Materials",     href: "/portal/materials",     icon: <PiBook size={18} /> },
@@ -203,6 +203,12 @@ export default function PortalLayoutClient({ children }: { children: React.React
   }
 
   const { notifications, unreadCount } = notifState;
+
+  // During exam taking, render only children — no nav, no distractions
+  const isExamTakePage = /^\/portal\/exams\/[^/]+\/take(\/.*)?$/.test(pathname);
+  if (isExamTakePage) {
+    return <>{children}</>;
+  }
 
   return (
     <div className="min-h-screen bg-[var(--color-canvas)] pb-16 sm:pb-0">
