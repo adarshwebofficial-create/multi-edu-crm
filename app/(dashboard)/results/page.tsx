@@ -132,26 +132,6 @@ export default function ResultsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedBatch, setSelectedBatch] = useState("");
 
-  // Plan gate
-  if (
-    hydrated &&
-    !hasPlanFeature(
-      user?.subscriptionPlan,
-      user?.subscriptionStatus,
-      user?.subscriptionExpiresAt,
-      "examsAndResults"
-    )
-  ) {
-    return (
-      <PlanLockCard
-        title="Results is a Paid Feature"
-        description="Track student performance across all tests and batches from the Starter plan (₹50/month)."
-        requiredPlanLabel="Starter Plan (₹50/mo) & Above"
-      />
-    );
-  }
-
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const fetchData = useCallback(async (batchId: string) => {
     setLoading(true);
     try {
@@ -170,21 +150,37 @@ export default function ResultsPage() {
     }
   }, []);
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     fetchData(selectedBatch);
   }, [fetchData, selectedBatch]);
 
   // Derive batch options from current full data (always fetch without filter
   // to build full list; apply filter only on table rows)
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [allData, setAllData] = useState<ResultsData | null>(null);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     if (!selectedBatch) {
       setAllData(data);
     }
   }, [data, selectedBatch]);
+
+  // Plan gate — placed after all hooks to satisfy React's rules of hooks
+  if (
+    hydrated &&
+    !hasPlanFeature(
+      user?.subscriptionPlan,
+      user?.subscriptionStatus,
+      user?.subscriptionExpiresAt,
+      "examsAndResults"
+    )
+  ) {
+    return (
+      <PlanLockCard
+        title="Results is a Paid Feature"
+        description="Track student performance across all tests and batches from the Starter plan (₹50/month)."
+        requiredPlanLabel="Starter Plan (₹50/mo) & Above"
+      />
+    );
+  }
 
   const batchOptions = React.useMemo(() => {
     const source = allData ?? data;
