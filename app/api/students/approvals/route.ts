@@ -4,6 +4,7 @@ import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import { resolveInstituteId } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
 import { BatchModel, MembershipModel, StudentModel, UserModel } from "@/lib/server/models";
+import { createNotification } from "@/lib/server/notification-service";
 import { generateAdmissionNumber } from "@/lib/server/student-service";
 import mongoose from "mongoose";
 
@@ -116,10 +117,12 @@ export async function POST(req: NextRequest) {
 
       // Determine batch assignment
       const targetBatchId = batchId || student.requestedBatchId;
+      let batchName: string | undefined;
       if (targetBatchId && mongoose.Types.ObjectId.isValid(targetBatchId)) {
         const batchObjId = new mongoose.Types.ObjectId(targetBatchId);
         const batchExists = await BatchModel.findOne({ _id: batchObjId, instituteId: instId }).exec();
         if (batchExists) {
+          batchName = batchExists.name as string | undefined;
           student.batchHistory = [
             ...(student.batchHistory || []),
             {
@@ -146,6 +149,21 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      // Notify the student that their admission was approved (non-fatal).
+      if (student.userId) {
+        try {
+          await createNotification({
+            instituteId: instId,
+            recipientUserId: student.userId,
+            type: "admission_approved",
+            title: "Admission Approved 🎉",
+            message: `Your admission to ${ctx.institute.name} has been approved. Admission No: ${finalAdmNumber}${batchName ? ", Batch: " + batchName : ""}`,
+            link: "/portal",
+            severity: "success",
+          });
+        } catch {}
+      }
+
       return {
         approved: true,
         admissionNumber: finalAdmNumber,
@@ -163,6 +181,20 @@ export async function POST(req: NextRequest) {
           { userId: student.userId, instituteId: instId },
           { status: "revoked" }
         );
+      }
+
+      // Notify the student that their application was rejected (non-fatal).
+      if (student.userId) {
+        try {
+          await createNotification({
+            instituteId: instId,
+            recipientUserId: student.userId,
+            type: "admission_rejected",
+            title: "Application Update",
+            message: `Your admission application has been reviewed. ${rejectionReason || "Please contact the institute for details."}`,
+            severity: "warning",
+          });
+        } catch {}
       }
 
       return {

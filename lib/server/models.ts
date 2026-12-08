@@ -1373,6 +1373,77 @@ export const AnnouncementModel = getOrCreateModel<IAnnouncement, Model<IAnnounce
   AnnouncementSchema
 );
 
+// ── Notification Model ────────────────────────────────────────────────────────
+
+export const NOTIFICATION_TYPES_OWNER = [
+  "new_admission_request",
+  "new_lead",
+  "follow_up_overdue",
+  "fee_payment_received",
+  "subscription_approved",
+  "subscription_rejected",
+  "batch_full",
+] as const;
+export type OwnerNotificationType = (typeof NOTIFICATION_TYPES_OWNER)[number];
+
+export const NOTIFICATION_TYPES_STUDENT = [
+  "admission_approved",
+  "admission_rejected",
+  "fee_due",
+  "fee_overdue",
+  "payment_received",
+  "batch_assigned",
+  "batch_transferred",
+  "announcement",
+  "exam_result_published",
+  "low_attendance",
+] as const;
+export type StudentNotificationType = (typeof NOTIFICATION_TYPES_STUDENT)[number];
+
+export const NOTIFICATION_SEVERITIES = ["info", "success", "warning", "error"] as const;
+export type NotificationSeverity = (typeof NOTIFICATION_SEVERITIES)[number];
+
+export type NotificationType = OwnerNotificationType | StudentNotificationType;
+
+export interface INotification extends Document {
+  instituteId: mongoose.Types.ObjectId;
+  recipientUserId: mongoose.Types.ObjectId;
+  type: NotificationType;
+  title: string;
+  message: string;
+  severity: NotificationSeverity;
+  link?: string;
+  readAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const NotificationSchema = new Schema<INotification>(
+  {
+    instituteId: { type: Schema.Types.ObjectId, ref: "Institute", required: true, index: true },
+    recipientUserId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    type: {
+      type: String,
+      enum: [...NOTIFICATION_TYPES_OWNER, ...NOTIFICATION_TYPES_STUDENT] as unknown as string[],
+      required: true,
+    },
+    title: { type: String, required: true, trim: true, maxlength: [200, "Title is too long."] },
+    message: { type: String, required: true, trim: true, maxlength: [1000, "Message is too long."] },
+    severity: { type: String, enum: NOTIFICATION_SEVERITIES as unknown as string[], default: "info" },
+    link: { type: String, trim: true, maxlength: [500, "Link is too long."] },
+    readAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+NotificationSchema.index({ recipientUserId: 1, readAt: 1 });
+NotificationSchema.index({ instituteId: 1, createdAt: -1 });
+
+export const NotificationModel = getOrCreateModel<INotification, Model<INotification>>(
+  "Notification",
+  NotificationSchema
+);
+
 // ── Batch Transfer History Model ─────────────────────────────────────────────
 
 export interface IBatchTransferHistory extends Document {

@@ -7,6 +7,7 @@ import { logger } from "./logger";
 import { ensureMongoConnected } from "./db";
 import { FeeAssignInput, FeePaymentInput, FeeListQuery } from "./validation";
 import { auditCreate, auditUpdate } from "./audit";
+import { createNotification, createNotificationsForInstituteStaff } from "./notification-service";
 
 export interface PublicStudentFee {
   id: string;
@@ -338,6 +339,32 @@ export async function recordPayment(
     paymentMode: input.paymentMode,
     receiptNumber,
   }).catch(() => {});
+
+  // Fire-and-forget notifications: notify the student and institute staff
+  // without ever blocking or breaking the payment response.
+  void (async () => {
+    const s = await StudentModel.findById(input.studentId).lean().exec();
+    if (!s) return;
+    const sName = `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim();
+    if (s.userId) {
+      await createNotification({
+        instituteId: feeDoc.instituteId,
+        recipientUserId: s.userId,
+        type: "payment_received",
+        title: "Payment Received",
+        message: `Payment of ₹${input.amount} received for fee. Remaining: ₹${newDueAmount}`,
+        link: "/portal?tab=fees",
+        severity: "success",
+      }).catch(() => {});
+    }
+    await createNotificationsForInstituteStaff(feeDoc.instituteId, {
+      type: "fee_payment_received",
+      title: "Fee Payment Recorded",
+      message: `${sName} paid ₹${input.amount}`,
+      link: "/fees",
+      severity: "info",
+    }).catch(() => {});
+  })().catch(() => {});
 
   return toPublicFee(updated);
 }

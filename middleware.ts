@@ -219,7 +219,15 @@ export async function middleware(req: NextRequest) {
     const isDashboard = pathname.startsWith("/dashboard") || pathname === "/dashboard";
     const isPortal = pathname.startsWith(PORTAL_PREFIX) || pathname.startsWith("/api/portal");
     if (role === "student" || role === "parent") {
-      if (isDashboard || (isApiPath(pathname) && !isPortal && !isPublicApi(pathname))) {
+      if (
+        isDashboard ||
+        (isApiPath(pathname) &&
+          !isPortal &&
+          !isPublicApi(pathname) &&
+          // Students read their notifications through the shared endpoint;
+          // the route's own READ_ROLES check governs authorization.
+          !pathname.startsWith("/api/notifications"))
+      ) {
         if (isApiPath(pathname)) {
           return NextResponse.json(
             { success: false, error: { code: "E_FORBIDDEN", message: "Students can only access portal." } },

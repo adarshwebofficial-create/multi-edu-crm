@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
@@ -7,9 +7,11 @@ import { cn } from "@/lib/utils";
 import {
   PiGraduationCap, PiCalendarCheck, PiCurrencyInr,
   PiExam, PiBell, PiBook, PiFileText, PiSignOut,
+  PiInfo, PiWarning, PiXCircle, PiCheckCircle,
 } from "react-icons/pi";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { useAuth } from "@/lib/auth";
+import { timeAgo, SEVERITY_STYLES } from "@/lib/notification-ui";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -55,6 +57,23 @@ interface PortalMe {
   lastResult: PortalLastResult | null;
 }
 
+interface PersistedNotification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  severity: string;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+interface NotifState {
+  notifications: PersistedNotification[];
+  unreadCount: number;
+}
+
 // ── Nav config ───────────────────────────────────────────────────────────────
 
 const navItems = [
@@ -67,6 +86,18 @@ const navItems = [
   { label: "Announcements", href: "/portal/announcements", icon: <PiBell size={18} /> },
 ];
 
+// ── Severity icon helper ──────────────────────────────────────────────────────
+
+function SeverityIcon({ severity, size = 13 }: { severity: string; size?: number }) {
+  switch (severity) {
+    case "success": return <PiCheckCircle size={size} />;
+    case "warning": return <PiWarning size={size} />;
+    case "error":
+    case "danger":  return <PiXCircle size={size} />;
+    default:        return <PiInfo size={size} />;
+  }
+}
+
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function PortalLayoutClient({ children }: { children: React.ReactNode }) {
@@ -75,6 +106,12 @@ export default function PortalLayoutClient({ children }: { children: React.React
   const { logout } = useAuth();
   const [me, setMe] = useState<PortalMe | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Notification state
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifState, setNotifState] = useState<NotifState>({ notifications: [], unreadCount: 0 });
+  const [markedRead, setMarkedRead] = useState(false);
+  const markTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +132,60 @@ export default function PortalLayoutClient({ children }: { children: React.React
     return () => { cancelled = true; };
   }, []);
 
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications", { credentials: "include" });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setNotifState({
+          notifications: data.data.notifications ?? [],
+          unreadCount: data.data.unreadCount ?? 0,
+        });
+        setMarkedRead(false);
+      }
+    } catch {
+      // silently fail
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 60_000);
+    return () => clearInterval(interval);
+  }, [fetchNotifications]);
+
+  // On dropdown open: wait 2s then mark-all-read and refetch
+  useEffect(() => {
+    if (notifOpen && !markedRead && notifState.unreadCount > 0) {
+      markTimerRef.current = setTimeout(async () => {
+        setNotifState((prev) => ({
+          ...prev,
+          unreadCount: 0,
+          notifications: prev.notifications.map((n) => ({
+            ...n,
+            read: true,
+            readAt: new Date().toISOString(),
+          })),
+        }));
+        setMarkedRead(true);
+        try {
+          await fetch("/api/notifications", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+            credentials: "include",
+          });
+        } catch {
+          // ignore
+        }
+        await fetchNotifications();
+      }, 2000);
+    }
+    return () => {
+      if (markTimerRef.current) clearTimeout(markTimerRef.current);
+    };
+  }, [notifOpen, markedRead, notifState.unreadCount, fetchNotifications]);
+
   const initials = me?.student?.fullName
     ? me.student.fullName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
     : "ST";
@@ -109,20 +200,107 @@ export default function PortalLayoutClient({ children }: { children: React.React
     router.push("/login");
   }
 
+  const { notifications, unreadCount } = notifState;
+
   return (
     <div className="min-h-screen bg-[var(--color-canvas)] pb-16 sm:pb-0">
       {/* ── Top nav ──────────────────────────────────────────────────────── */}
       <header className="bg-[var(--color-sidebar-bg)] border-b border-[var(--color-sidebar-hairline)] sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
           <BrandLogo size="sm" showText={true} theme="dark" />
-          <button
-            onClick={handleSignOut}
-            className="flex items-center gap-1.5 text-xs text-[var(--color-sidebar-muted)] hover:text-white transition-colors font-heading font-600"
-            aria-label="Sign out"
-          >
-            <PiSignOut size={14} aria-hidden="true" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </button>
+
+          {/* Right: bell + sign out */}
+          <div className="flex items-center gap-2">
+            {/* Notification bell */}
+            <div className="relative">
+              <button
+                onClick={() => setNotifOpen((prev) => !prev)}
+                className="relative w-9 h-9 flex items-center justify-center rounded-xl text-[var(--color-sidebar-muted)] hover:text-white transition-colors"
+                aria-label="Notifications"
+              >
+                <PiBell size={17} />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full bg-[#FF3B30] text-white text-[9px] font-heading font-700 ring-1 ring-[var(--color-sidebar-bg)]">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <>
+                  {/* Dropdown */}
+                  <div
+                    className={cn(
+                      "absolute top-full right-0 mt-2 w-80 sm:w-[22rem]",
+                      "bg-[var(--color-surface)] border border-[var(--color-hairline)]",
+                      "rounded-xl shadow-[var(--shadow-float)] z-50 overflow-hidden animate-slide-up"
+                    )}
+                  >
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-hairline)]">
+                      <h4 className="font-heading font-600 text-sm text-[var(--color-ink)]">Notifications</h4>
+                      {unreadCount > 0 && (
+                        <span className="text-xs text-[var(--color-gold-text)] font-heading font-600">
+                          {unreadCount} new
+                        </span>
+                      )}
+                    </div>
+                    <div className="max-h-72 overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-[var(--color-ink-muted)]">
+                          No notifications right now.
+                        </div>
+                      ) : (
+                        notifications.map((n) => {
+                          const style = SEVERITY_STYLES[n.severity] ?? SEVERITY_STYLES.info;
+                          return (
+                            <button
+                              key={n.id}
+                              onClick={() => {
+                                setNotifOpen(false);
+                                if (n.link) router.push(n.link);
+                              }}
+                              className={cn(
+                                "w-full text-left px-4 py-3 border-b border-[var(--color-hairline)] last:border-0",
+                                "hover:bg-[var(--color-canvas)] transition-colors",
+                                n.link ? "cursor-pointer" : "cursor-default",
+                                !n.read && "bg-[rgba(182,134,60,0.04)]"
+                              )}
+                            >
+                              <div className="flex items-start gap-2.5">
+                                <span
+                                  className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
+                                  style={{ backgroundColor: style.bg, color: style.iconColor }}
+                                >
+                                  <SeverityIcon severity={n.severity} size={13} />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-heading font-600 text-xs text-[var(--color-ink)]">{n.title}</p>
+                                  <p className="text-xs text-[var(--color-ink-secondary)] mt-0.5 leading-relaxed line-clamp-2">{n.message}</p>
+                                  <p className="text-[10px] text-[var(--color-ink-muted)] mt-1">{timeAgo(n.createdAt)}</p>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                  {/* Outside-click overlay */}
+                  <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
+                </>
+              )}
+            </div>
+
+            {/* Sign out */}
+            <button
+              onClick={handleSignOut}
+              className="flex items-center gap-1.5 text-xs text-[var(--color-sidebar-muted)] hover:text-white transition-colors font-heading font-600"
+              aria-label="Sign out"
+            >
+              <PiSignOut size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
         </div>
       </header>
 

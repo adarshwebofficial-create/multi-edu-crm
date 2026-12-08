@@ -1,25 +1,32 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   PiMagnifyingGlass, PiBell, PiCaretDown,
   PiBuildings, PiCheck, PiSignOut, PiList,
-  PiWarning, PiClock, PiExam, PiMoney,
+  PiInfo, PiWarning, PiXCircle, PiCheckCircle,
 } from "react-icons/pi";
 import { branches } from "@/lib/data/mock";
 import { useAuth } from "@/lib/auth";
 import { hasPlanFeature } from "@/lib/plans";
+import { timeAgo, SEVERITY_STYLES } from "@/lib/notification-ui";
 
-interface NotificationItem {
+interface PersistedNotification {
   id: string;
   type: string;
   title: string;
   message: string;
   severity: string;
-  link?: string;
+  link: string | null;
+  readAt: string | null;
   createdAt: string;
   read: boolean;
+}
+
+interface NotifState {
+  notifications: PersistedNotification[];
+  unreadCount: number;
 }
 
 interface TopbarProps {
@@ -28,19 +35,15 @@ interface TopbarProps {
   onMobileMenuToggle?: () => void;
 }
 
-const SEVERITY_COLORS: Record<string, string> = {
-  danger: "var(--color-danger)",
-  warning: "var(--color-gold)",
-  success: "var(--color-success)",
-  info: "var(--color-info)",
-};
-
-const SEVERITY_ICONS: Record<string, React.ReactNode> = {
-  danger: <PiWarning size={14} />,
-  warning: <PiClock size={14} />,
-  success: <PiCheck size={14} />,
-  info: <PiExam size={14} />,
-};
+function SeverityIcon({ severity, size = 14 }: { severity: string; size?: number }) {
+  switch (severity) {
+    case "success": return <PiCheckCircle size={size} />;
+    case "warning": return <PiWarning size={size} />;
+    case "error":
+    case "danger":  return <PiXCircle size={size} />;
+    default:        return <PiInfo size={size} />;
+  }
+}
 
 export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle }: TopbarProps) {
   const { user, logout } = useAuth();
@@ -49,8 +52,10 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
   const [branchOpen, setBranchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notifState, setNotifState] = useState<NotifState>({ notifications: [], unreadCount: 0 });
   const [notifLoading, setNotifLoading] = useState(false);
+  const [markedRead, setMarkedRead] = useState(false);
+  const markTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -58,7 +63,11 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
       const res = await fetch("/api/notifications");
       const data = await res.json();
       if (data.success && data.data) {
-        setNotifications(data.data);
+        setNotifState({
+          notifications: data.data.notifications ?? [],
+          unreadCount: data.data.unreadCount ?? 0,
+        });
+        setMarkedRead(false);
       }
     } catch {
       // silently fail
@@ -69,23 +78,45 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 60000); // refresh every minute
+    const interval = setInterval(fetchNotifications, 60_000);
     return () => clearInterval(interval);
   }, [fetchNotifications]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  // On dropdown open: wait 2s then mark-all-read and refetch
+  useEffect(() => {
+    if (notifOpen && !markedRead && notifState.unreadCount > 0) {
+      markTimerRef.current = setTimeout(async () => {
+        // Optimistically clear unread
+        setNotifState((prev) => ({
+          ...prev,
+          unreadCount: 0,
+          notifications: prev.notifications.map((n) => ({ ...n, read: true, readAt: new Date().toISOString() })),
+        }));
+        setMarkedRead(true);
+        try {
+          await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+        } catch {
+          // ignore
+        }
+        await fetchNotifications();
+      }, 2000);
+    }
+    return () => {
+      if (markTimerRef.current) clearTimeout(markTimerRef.current);
+    };
+  }, [notifOpen, markedRead, notifState.unreadCount, fetchNotifications]);
 
   function handleLogout() {
     logout();
     router.push("/login");
   }
 
-  function handleNotifClick(link?: string) {
+  function handleNotifClick(link?: string | null) {
     setNotifOpen(false);
-    if (link) {
-      router.push(link);
-    }
+    if (link) router.push(link);
   }
+
+  const { notifications, unreadCount } = notifState;
 
   return (
     <header
@@ -209,33 +240,35 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
                     No notifications right now.
                   </div>
                 ) : (
-                  notifications.map((n) => (
-                    <button
-                      key={n.id}
-                      onClick={() => handleNotifClick(n.link)}
-                      className={cn(
-                        "w-full text-left px-4 py-3 border-b border-[var(--color-hairline)] last:border-0 rounded-[8px]",
-                        "hover:bg-[#F5F5F7] transition-colors cursor-pointer",
-                        !n.read && "bg-[rgba(182,134,60,0.03)]"
-                      )}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <span
-                          className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-                          style={{
-                            backgroundColor: `color-mix(in srgb, ${SEVERITY_COLORS[n.severity] || "var(--color-info)"} 12%, transparent)`,
-                            color: SEVERITY_COLORS[n.severity] || "var(--color-info)",
-                          }}
-                        >
-                          {SEVERITY_ICONS[n.severity] || <PiExam size={14} />}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-heading font-600 text-xs text-[var(--color-ink)]">{n.title}</p>
-                          <p className="text-xs text-[var(--color-ink-secondary)] mt-0.5 leading-relaxed">{n.message}</p>
+                  notifications.map((n) => {
+                    const style = SEVERITY_STYLES[n.severity] ?? SEVERITY_STYLES.info;
+                    return (
+                      <button
+                        key={n.id}
+                        onClick={() => handleNotifClick(n.link)}
+                        className={cn(
+                          "w-full text-left px-4 py-3 border-b border-[var(--color-hairline)] last:border-0",
+                          "hover:bg-[#F5F5F7] transition-colors",
+                          n.link ? "cursor-pointer" : "cursor-default",
+                          !n.read && "bg-[rgba(182,134,60,0.03)]"
+                        )}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
+                            style={{ backgroundColor: style.bg, color: style.iconColor }}
+                          >
+                            <SeverityIcon severity={n.severity} size={14} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-heading font-600 text-xs text-[var(--color-ink)]">{n.title}</p>
+                            <p className="text-xs text-[var(--color-ink-secondary)] mt-0.5 leading-relaxed line-clamp-2">{n.message}</p>
+                            <p className="text-[10px] text-[var(--color-ink-muted)] mt-1">{timeAgo(n.createdAt)}</p>
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  ))
+                      </button>
+                    );
+                  })
                 )}
               </div>
             </div>

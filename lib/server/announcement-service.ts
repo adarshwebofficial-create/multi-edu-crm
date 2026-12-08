@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { AuthenticatedContext } from "./auth";
-import { AnnouncementModel, IAnnouncement } from "./models";
+import { AnnouncementModel, IAnnouncement, BatchModel, MembershipModel, NotificationModel, StudentModel } from "./models";
 import { withInstituteScope, resolveInstituteId, resolveUserId } from "./tenant";
 import { ApiError } from "./errors";
 import { logger } from "./logger";
@@ -25,7 +25,7 @@ export interface PublicAnnouncement {
 
 type LeanDoc = any;
 
-function toPublicAnnouncement(doc: LeanDoc): PublicAnnouncement {
+export function toPublicAnnouncement(doc: LeanDoc): PublicAnnouncement {
   const cb = doc.createdBy && typeof doc.createdBy === "object" ? (doc.createdBy as LeanDoc) : null;
   const creator = cb?._id ? { id: String(cb._id), name: String(cb.name ?? "") } : null;
 
@@ -71,6 +71,62 @@ export async function createAnnouncement(
     announcementId: (announcement as unknown as IAnnouncement)._id.toString(),
     userId: ctx.user._id.toString(),
   });
+
+  // Fire-and-forget fan-out: create one Notification doc per targeted student.
+  void (async () => {
+    const instituteId = resolveInstituteId(ctx);
+    let userIds: mongoose.Types.ObjectId[] = [];
+
+    if (data.target === "all" || data.target === "students") {
+      const members = await MembershipModel.find({
+        instituteId,
+        role: "student",
+        status: "active",
+      })
+        .select("userId")
+        .lean<{ userId: mongoose.Types.ObjectId }[]>()
+        .exec();
+      userIds = members.map((m) => m.userId);
+    } else if (data.target === "specific_batch" && data.targetBatchId) {
+      const batch = await BatchModel.findById(data.targetBatchId).lean().exec();
+      if (batch && Array.isArray(batch.studentIds) && batch.studentIds.length) {
+        const students = await StudentModel.find({
+          _id: { $in: batch.studentIds },
+        })
+          .select("userId")
+          .lean<{ userId?: mongoose.Types.ObjectId }[]>()
+          .exec();
+        userIds = students
+          .map((s) => s.userId)
+          .filter((u): u is mongoose.Types.ObjectId => Boolean(u));
+      }
+    } else if (data.target === "specific_student" && data.targetStudentIds?.length) {
+      const students = await StudentModel.find({
+        _id: { $in: data.targetStudentIds.map((id) => new mongoose.Types.ObjectId(id)) },
+      })
+        .select("userId")
+        .lean<{ userId?: mongoose.Types.ObjectId }[]>()
+        .exec();
+      userIds = students
+        .map((s) => s.userId)
+        .filter((u): u is mongoose.Types.ObjectId => Boolean(u));
+    }
+
+    // 'staff' target → no notifications.
+    if (userIds.length) {
+      await NotificationModel.insertMany(
+        userIds.map((uid) => ({
+          instituteId,
+          recipientUserId: uid,
+          type: "announcement" as const,
+          title: announcement.title,
+          message: (announcement.content || "").slice(0, 120),
+          severity: "info" as const,
+          link: "/portal/announcements",
+        }))
+      );
+    }
+  })().catch(() => {});
 
   const populated = await AnnouncementModel.findById(announcement._id)
     .populate("createdBy", "name")

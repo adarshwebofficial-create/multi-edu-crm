@@ -5,6 +5,7 @@ import { withInstituteScope, resolveInstituteId, resolveUserId } from "./tenant"
 import { ApiError } from "./errors";
 import { logger } from "./logger";
 import { ensureMongoConnected } from "./db";
+import { createNotification } from "./notification-service";
 
 export interface PublicTransferHistory {
   id: string;
@@ -126,6 +127,19 @@ export async function transferStudent(
     );
 
     await session.commitTransaction();
+
+    // Fire-and-forget: tell the student about their new batch.
+    if (student.userId) {
+      void createNotification({
+        instituteId,
+        recipientUserId: student.userId,
+        type: "batch_transferred",
+        title: "Batch Changed",
+        message: `You have been moved to ${targetBatch.name}`,
+        link: "/portal?tab=attendance",
+        severity: "info",
+      }).catch(() => {});
+    }
 
     logger.info("Student transferred between batches", {
       instituteId: instituteId.toString(),

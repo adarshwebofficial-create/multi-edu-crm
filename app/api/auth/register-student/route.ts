@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureMongoConnected } from "@/lib/server/db";
 import { InstituteModel, MembershipModel, StudentModel, UserModel } from "@/lib/server/models";
+import { createNotificationsForInstituteStaff } from "@/lib/server/notification-service";
 import {
   PENDING_STUDENT_COOKIE,
   PendingStudentPayload,
@@ -298,6 +299,20 @@ export async function POST(req: NextRequest) {
         ? { photoUrl: googlePayload.photoUrl }
         : {}),
     });
+
+    // Notify institute staff (owner/admins) about the new admission request.
+    // Not a hot path — awaiting guarantees the insert lands before the response.
+    try {
+      await createNotificationsForInstituteStaff(instObjId, {
+        type: "new_admission_request",
+        title: "New Admission Request",
+        message: `${firstName.trim()} ${lastName.trim()} has applied for admission (${reqNumber})`,
+        link: "/students?tab=approvals",
+        severity: "info",
+      });
+    } catch {
+      /* non-fatal */
+    }
 
     const res = NextResponse.json({
       success: true,

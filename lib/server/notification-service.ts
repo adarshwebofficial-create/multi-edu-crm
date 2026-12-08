@@ -7,6 +7,10 @@ import {
   LeadModel,
   AttendanceModel,
   AnnouncementModel,
+  MembershipModel,
+  NotificationModel,
+  NotificationType,
+  NotificationSeverity,
 } from "./models";
 import { withInstituteScope } from "./tenant";
 import { ensureMongoConnected } from "./db";
@@ -160,4 +164,96 @@ export async function getNotificationCounts(
     overdueFollowUps,
     upcomingExams,
   };
+}
+
+// ── Persisted notifications ──────────────────────────────────────────────────
+
+export interface CreateNotificationPayload {
+  instituteId: string | mongoose.Types.ObjectId;
+  recipientUserId: string | mongoose.Types.ObjectId;
+  type: NotificationType;
+  title: string;
+  message: string;
+  severity?: NotificationSeverity;
+  link?: string;
+}
+
+export async function createNotification(
+  payload: CreateNotificationPayload
+): Promise<void> {
+  await ensureMongoConnected();
+  await NotificationModel.create({
+    instituteId: payload.instituteId,
+    recipientUserId: payload.recipientUserId,
+    type: payload.type,
+    title: payload.title,
+    message: payload.message,
+    severity: payload.severity ?? "info",
+    ...(payload.link ? { link: payload.link } : {}),
+  });
+}
+
+export async function createNotificationsForInstituteStaff(
+  instituteId: string | mongoose.Types.ObjectId,
+  payload: Omit<CreateNotificationPayload, "instituteId" | "recipientUserId">
+): Promise<void> {
+  await ensureMongoConnected();
+  const staff = await MembershipModel.find({
+    instituteId,
+    role: { $in: ["institute_owner", "admin"] },
+    status: "active",
+  })
+    .select("userId")
+    .lean<{ userId: mongoose.Types.ObjectId }[]>();
+
+  await Promise.all(
+    staff.map((m) =>
+      createNotification({
+        ...payload,
+        instituteId,
+        recipientUserId: m.userId,
+      })
+    )
+  );
+}
+
+export async function markNotificationsRead(
+  userId: string | mongoose.Types.ObjectId,
+  ids?: (string | mongoose.Types.ObjectId)[]
+): Promise<number> {
+  await ensureMongoConnected();
+  const res = await NotificationModel.updateMany(
+    {
+      recipientUserId: userId,
+      readAt: null,
+      ...(ids?.length ? { _id: { $in: ids } } : {}),
+    },
+    { $set: { readAt: new Date() } }
+  );
+  return res.modifiedCount;
+}
+
+export async function getPersistedNotifications(
+  userId: string | mongoose.Types.ObjectId,
+  limit = 20,
+  unreadOnly = false
+) {
+  await ensureMongoConnected();
+  return NotificationModel.find({
+    recipientUserId: userId,
+    ...(unreadOnly ? { readAt: null } : {}),
+  })
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .lean();
+}
+
+export async function countUnreadNotifications(
+  userId: string | mongoose.Types.ObjectId
+): Promise<number> {
+  await ensureMongoConnected();
+  return NotificationModel.countDocuments({
+    recipientUserId: userId,
+    readAt: null,
+  });
 }
