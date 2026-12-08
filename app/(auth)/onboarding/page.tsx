@@ -109,7 +109,8 @@ export default function OnboardingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // Pre-fill from auth context once hydrated
+  // Pre-fill from auth context once hydrated — runs only once
+  const prefilled = React.useRef(false);
   useEffect(() => {
     if (!hydrated || authLoading) return;
 
@@ -126,13 +127,13 @@ export default function OnboardingPage() {
       return;
     }
 
-    if (!name && user.instituteName) {
-      setName(user.instituteName);
+    // Pre-fill only once — never overwrite what the user has typed
+    if (!prefilled.current) {
+      prefilled.current = true;
+      if (user.instituteName) setName(user.instituteName);
+      if (user.email) setSupportEmail(user.email);
     }
-    if (!supportEmail && user.email) {
-      setSupportEmail(user.email);
-    }
-  }, [hydrated, authLoading, user, router, name, supportEmail, isSuccess]);
+  }, [hydrated, authLoading, user, router, isSuccess]);
 
   // Derived Slug Preview
   const slugPreview = name
