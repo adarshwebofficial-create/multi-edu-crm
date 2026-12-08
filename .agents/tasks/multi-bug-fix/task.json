@@ -1,0 +1,7 @@
+{
+  "task_id": "task-multi-bug-fix",
+  "task_description": "Fix 7 bugs: attendance default null + photo, faculty shows students, navbar logo+plan badge, fees receipt improvements + student portal receipt view, transfer button crash, followup creation failure.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}
