@@ -131,7 +131,11 @@ export async function POST(req: NextRequest) {
               reason: "Online registration approved",
             },
           ];
-          await BatchModel.findByIdAndUpdate(batchObjId, { $inc: { enrolledCount: 1 } });
+          // Add student to batch's studentIds array so the batch roster shows them
+          await BatchModel.findByIdAndUpdate(batchObjId, {
+            $addToSet: { studentIds: student._id },
+            $inc: { enrolledCount: 1 },
+          });
         }
       }
 
