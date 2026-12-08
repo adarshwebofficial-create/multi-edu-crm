@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Add IQuestion and IExamAttempt MongoDB models to lib/server/models.ts, and extend the existing IExam interface with new optional fields (questionType, isPublished, publishedAt, durationMinutes, instructions, showResultsImmediately, allowedViolations). All changes are strictly additive — no existing field, schema, or index is modified.",
+  "status": "pending",
+  "steps": [
+    "Open lib/server/models.ts. In the IExam TypeScript interface (after the passingMarks field), add these optional fields: questionType?: 'mcq_single'|'mcq_multi'|'fill'|'code'|'subjective'|'mixed'; isPublished?: boolean; publishedAt?: Date; durationMinutes?: number; instructions?: string; showResultsImmediately?: boolean; allowedViolations?: number;",
+    "In the ExamSchema Mongoose definition (after the passingMarks field definition), add the corresponding schema fields: questionType: { type: String, enum: ['mcq_single','mcq_multi','fill','code','subjective','mixed'], default: 'subjective' }, isPublished: { type: Boolean, default: false }, publishedAt: { type: Date }, durationMinutes: { type: Number }, instructions: { type: String, trim: true, maxlength: 1000 }, showResultsImmediately: { type: Boolean, default: true }, allowedViolations: { type: Number, default: 3 }. Add both interface AND schema fields together — Schema<IExam> will fail to compile if they are out of sync.",
+    "After ExamModel export (at the end of the exam model block), add the IQuestion interface: examId (ObjectId ref Exam, required, indexed), instituteId (ObjectId ref Institute, required, indexed), type (enum ['mcq_single','mcq_multi','fill','code','subjective'], required), text (string, required, trim, maxlength 2000), marks (number, required, min 0.5, default 1), negativeMarks (number, default 0, min 0), order (number, required, default 0), options ([{ id: string; text: string }], default []), correctOptionIds ([string], default []), correctAnswers ([string], default []), expectedOutput (string, optional, trim), language (string, optional, trim, default 'any'), createdAt: Date, updatedAt: Date.",
+    "Add the QuestionSchema using the getOrCreateModel pattern. IMPORTANT: the options sub-document has a field named 'id' — declare it as { id: { type: String }, text: { type: String } } inside the array. Add index: QuestionSchema.index({ examId: 1, order: 1 }). Export: export const QuestionModel = getOrCreateModel<IQuestion, Model<IQuestion>>('Question', QuestionSchema);",
+    "Add the IExamAttemptAnswer sub-interface and ISuspiciousEvent sub-interface, then the IExamAttempt interface. Fields: examId (ObjectId ref Exam, required, indexed), studentId (ObjectId ref Student, required, indexed), instituteId (ObjectId ref Institute, required, indexed), startedAt (Date, required, default now), submittedAt (Date, optional), isSubmitted (Boolean, default false), autoSubmitted (Boolean, default false), answers ([{ questionId: ObjectId, answer: string, marksAwarded: number default 0, isCorrect?: boolean }]), totalMarksObtained (Number, default 0), percentScore (Number, default 0), tabSwitchCount (Number, default 0), fullscreenExitCount (Number, default 0), violationCount (Number, default 0), suspiciousEvents ([{ type: enum [...], timestamp: Date, detail?: string }]).",
+    "Add ExamAttemptSchema. CRITICAL: the suspiciousEvents sub-doc has a field named 'type' which conflicts with Mongoose's Schema shorthand. Use { type: { type: String, enum: ['tab_switch','fullscreen_exit','copy_attempt','focus_loss','context_menu','devtools'], required: true } } for that nested field — the outer 'type' key is the field name, the inner '{ type: String }' is the Mongoose type descriptor. Add compound unique index: ExamAttemptSchema.index({ examId: 1, studentId: 1 }, { unique: true }). Export: export const ExamAttemptModel = getOrCreateModel<IExamAttempt, Model<IExamAttempt>>('ExamAttempt', ExamAttemptSchema);"
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "QuestionModel and ExamAttemptModel are exported from lib/server/models.ts and importable in other files",
+    "IExam interface has the 7 new optional fields without breaking any existing code that uses IExam",
+    "ExamSchema in MongoDB accepts the new optional fields without migrations (all have defaults or are optional)"
+  ],
+  "verification": [
+    "Run: npm run build from c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm — must complete successfully with no TypeScript errors"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -1,0 +1,33 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Upgrade app/(dashboard)/exams/page.tsx to fix the 0-students bug and add: exam creation fields (questionType, timer, instructions, showResultsImmediately), a 3-tab detail panel (Results / Questions / Attempts), a Question Builder tab with per-type form modal, Publish/Unpublish button, exam metadata edit, and an Attempts tab with grading. Depends on FEAT-002 — the new API endpoints must exist. This FEAT is independent of FEAT-004.",
+  "status": "pending",
+  "steps": [
+    "Fix the 0-students bug: in lib/server/exam-service.ts, modify the listExams function. After fetching docs, collect unique batchIds, then BatchModel.find({ _id: { $in: batchIds } }).select('studentIds').lean() to get student counts per batch. Add studentCount: number to the PublicExam interface. In toPublicExam, add studentCount: 0 as a placeholder, then in listExams merge the batch student count into each exam before returning. This fixes the left-panel showing '0 Students' — it now shows the batch's current enrolled student count.",
+    "Add new state and form fields to the exam creation modal in app/(dashboard)/exams/page.tsx. Extend createForm state with: questionType (default 'subjective'), durationMinutes (default null — no timer), noTimer (boolean checkbox, default true), instructions (default ''), showResultsImmediately (default true). Add these fields to the modal form UI: (1) a CustomSelect for questionType with options [mcq_single→'MCQ Single Choice', mcq_multi→'MCQ Multi Choice', fill→'Fill in the Blank', code→'Code', subjective→'Subjective/Essay', mixed→'Mixed']. (2) a row with number input for durationMinutes and a 'No timer' checkbox — when checked, durationMinutes is disabled and sent as null. (3) a textarea for instructions (placeholder, maxlength 1000). (4) a checkbox for showResultsImmediately labeled 'Show score immediately after submission'. Update the POST body in handleCreateExam to include these fields.",
+    "Convert the right panel (exam detail) to a 3-tab layout. Use @radix-ui/react-tabs (Tabs, TabsList, TabsTrigger, TabsContent) which is already in package.json. The three tabs are: 'Results' (existing marks table, unchanged), 'Questions' (new question builder), 'Attempts' (new attempts table). Keep all existing Results tab state and logic intact — just wrap it in TabsContent.",
+    "Implement the Questions tab. State to add: questions (IQuestionItem[] fetched from GET /api/exams/{id}/questions), questionsLoading, showQuestionModal, questionModalMode ('add'|'edit'), editingQuestion (IQuestionItem|null), questionForm (type, text, marks, negativeMarks, options[], correctOptionIds[], correctAnswers[], expectedOutput, language). Fetch questions when selectedExamId changes (useEffect). Render: total marks display (sum of question.marks), question list (each row: order number, type badge, truncated text, marks, up/down arrows for reorder, edit pencil, delete trash), 'Add Question' button at bottom. For reorder: up arrow calls POST /api/exams/{id}/questions/reorder with swapped orders for adjacent questions. For delete: DELETE /api/exams/{id}/questions/{qid} with confirm dialog.",
+    "Implement the question form modal. The modal shows different fields based on selected question type: ALL types: type selector (CustomSelect), question text (textarea, required), marks (number input, default 1), negativeMarks (number input, default 0, only relevant for MCQ). MCQ types additionally: 'Options' section with Add Option button (up to 10 options, each with text input and delete button), and correct answer selector (radio buttons for mcq_single, checkboxes for mcq_multi). Fill type additionally: 'Correct Answer' text input. Code type additionally: 'Expected Output' textarea (optional, labeled as 'Model Answer / Expected Output (optional — teacher reviews manually)'), 'Language' text input (default 'any'). Subjective: no extra fields. On submit: POST (add mode) or PATCH (edit mode) the question API, then refetch questions list, close modal.",
+    "Add the Publish button to the detail panel header area (next to the existing Delete button). State: exam.isPublished. If false: render a blue button 'Publish Test' (disabled when questions.length === 0, with title tooltip 'Add at least one question first'). If true: render a green badge 'Published ✓' and a gray 'Unpublish' button. Click handlers call PATCH /api/exams/{id}/publish with { publish: true/false }, then fetchExams() on success, show toast.",
+    "Add the exam metadata edit feature. Add a small PiPencilSimple icon button near the exam title in the detail panel header. Click opens an edit modal pre-filled with: title, subject, examDate, durationMinutes (with noTimer checkbox), instructions, questionType, showResultsImmediately, allowedViolations, passingMarks. On submit: PATCH /api/exams/{id} with changed fields, then fetchExams(). Note: batchId is NOT editable — do not show it in this modal.",
+    "Implement the Attempts tab. When this tab is selected, fetch GET /api/exams/{id}/attempts. Render a table: Student | Submitted At | Score | % | Violations | Tab Switches | Auto-submit | Action. 'Action' column: a 'Grade' button for submitted attempts. Clicking 'Grade' fetches GET /api/exams/{id}/attempts/{studentId} and opens an in-panel grading view: list each question text + student's answer + a marks input (number, 0 to question.marks). Save button calls PATCH /api/exams/{id}/attempts/{studentId} with the marks array. Show a 'Back to Attempts' button to return to the table."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "The /exams page loads without runtime errors; the left panel exam cards show the batch's current student count (not 0)",
+    "The 'Schedule New Test' modal has the new fields: questionType, timer toggle, instructions, showResultsImmediately",
+    "The detail panel has 3 tabs: Results, Questions, Attempts",
+    "The Questions tab allows adding, editing, deleting, and reordering questions with correct type-specific form fields",
+    "The total marks displayed in the Questions tab equals the sum of all question marks",
+    "The 'Publish Test' button is disabled when there are 0 questions",
+    "Publishing an exam fires the PATCH /api/exams/{id}/publish endpoint and shows a success toast",
+    "The Attempts tab shows all student attempts with violation counts",
+    "The Grade view allows entering per-question marks and saving"
+  ],
+  "verification": [
+    "Run: npm run build from c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm — must complete with zero TypeScript errors"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -1,0 +1,7 @@
+{
+  "task_id": "task-exam-engine",
+  "task_description": "Build a full interactive exam engine on top of the existing marks-ledger system: add Question and ExamAttempt MongoDB models, extend IExam with publish/timer/proctoring fields, add 12 new API routes (teacher-side CRUD and portal exam-taking), upgrade the /exams dashboard page with a question builder and publish flow, and create student portal exam-taking pages with fullscreen anti-cheat enforcement.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}
