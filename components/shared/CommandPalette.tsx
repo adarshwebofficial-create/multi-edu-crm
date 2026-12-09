@@ -38,33 +38,31 @@ const navCommands: CommandItem[] = [
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [liveResults, setLiveResults] = useState<{ students: CommandItem[]; batches: CommandItem[] }>({ students: [], batches: [] });
+  const [liveData, setLiveData] = useState<{ students: CommandItem[]; batches: CommandItem[] }>({ students: [], batches: [] });
   const [liveLoading, setLiveLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    const t = setTimeout(() => {
       setQuery("");
       setSelectedIndex(0);
-      setLiveResults({ students: [], batches: [] });
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
+      setLiveData({ students: [], batches: [] });
+      inputRef.current?.focus();
+    }, 50);
+    return () => clearTimeout(t);
   }, [open]);
 
   // Debounced live search
   useEffect(() => {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
 
-    if (query.trim().length < 2) {
-      setLiveResults({ students: [], batches: [] });
-      setLiveLoading(false);
-      return;
-    }
+    if (query.trim().length < 2) return;
 
-    setLiveLoading(true);
     searchTimerRef.current = setTimeout(async () => {
+      setLiveLoading(true);
       try {
         const encoded = encodeURIComponent(query);
         const [studRes, batchRes] = await Promise.all([
@@ -77,7 +75,16 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           batchRes.json(),
         ]);
 
-        const students: CommandItem[] = (studJson?.data?.data ?? []).map((s: any) => ({
+        type ApiStudentHit = {
+          id: string;
+          fullName?: string;
+          firstName?: string;
+          lastName?: string;
+          admissionNumber?: string;
+        };
+        type ApiBatchHit = { id: string; name: string; course?: string; subject?: string };
+
+        const students: CommandItem[] = ((studJson?.data?.data ?? []) as ApiStudentHit[]).map((s) => ({
           id: "live-s-" + s.id,
           type: "student" as const,
           label: s.fullName ?? `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim(),
@@ -86,16 +93,16 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           icon: <PiStudent size={15} />,
         }));
 
-        const batches: CommandItem[] = (batchJson?.data?.data ?? []).map((b: any) => ({
+        const batches: CommandItem[] = ((batchJson?.data?.data ?? []) as ApiBatchHit[]).map((b) => ({
           id: "live-b-" + b.id,
           type: "batch" as const,
           label: b.name,
-          sub: b.course + (b.subject ? " · " + b.subject : ""),
+          sub: (b.course ?? "") + (b.subject ? " · " + b.subject : ""),
           href: "/batches/" + b.id,
           icon: <PiCalendarBlank size={15} />,
         }));
 
-        setLiveResults({ students, batches });
+        setLiveData({ students, batches });
       } catch {
         // fail silently — keep existing nav commands functional
       } finally {
@@ -107,6 +114,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     };
   }, [query]);
+
+  // Live results only apply while a search query is active (>= 2 chars)
+  const liveResults =
+    query.trim().length >= 2 ? liveData : { students: [] as CommandItem[], batches: [] as CommandItem[] };
 
   const allItems = [...navCommands, ...liveResults.students, ...liveResults.batches];
 

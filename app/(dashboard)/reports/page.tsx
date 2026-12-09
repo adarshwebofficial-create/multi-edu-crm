@@ -199,11 +199,11 @@ function BatchProfitReport({ data }: { data?: ReportData }) {
 }
 
 function ExamPerfReport({ data }: { data?: ReportData }) {
-  const r = data as any;
-  const exams: Array<{
+  const r = data as { exams?: Array<{
     examName: string; subject: string; totalStudents: number;
     avgScore: number; passRate: number; highestScore: number; lowestScore: number;
-  }> = r?.exams ?? [];
+  }> } | null | undefined;
+  const exams = r?.exams ?? [];
 
   if (exams.length === 0) {
     return (
@@ -283,11 +283,11 @@ function AttendanceReport({ data }: { data?: ReportData }) {
 }
 
 function FacultyLoadReport({ data }: { data?: ReportData }) {
-  const r = data as any;
-  const faculty: Array<{
+  const r = data as { faculty?: Array<{
     name: string; subject: string; batchCount: number;
     studentCount: number; batchNames: string[];
-  }> = r?.faculty ?? [];
+  }> } | null | undefined;
+  const faculty = r?.faculty ?? [];
 
   if (faculty.length === 0) {
     return (
@@ -325,13 +325,13 @@ function FacultyLoadReport({ data }: { data?: ReportData }) {
 }
 
 function DropoutReport({ data }: { data?: ReportData }) {
-  const r = data as any;
-  const students: Array<{
+  const r = data as { students?: Array<{
     name: string; batchName: string; attendancePercent: number;
     feeDue: number; riskLevel: "high" | "medium" | "low";
-  }> = r?.students ?? [];
-  const highRiskCount: number = r?.highRiskCount ?? 0;
-  const mediumRiskCount: number = r?.mediumRiskCount ?? 0;
+  }>; highRiskCount?: number; mediumRiskCount?: number } | null | undefined;
+  const students = r?.students ?? [];
+  const highRiskCount = r?.highRiskCount ?? 0;
+  const mediumRiskCount = r?.mediumRiskCount ?? 0;
 
   if (students.length === 0) {
     return (

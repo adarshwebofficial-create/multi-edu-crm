@@ -5,7 +5,7 @@ import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import type { AuthenticatedContext } from "@/lib/server/auth";
 import {
   StudentModel, LeadModel, BatchModel, StudentFeeModel,
-  AttendanceModel, ExamModel, FollowUpModel, MembershipModel, UserModel,
+  AttendanceModel, ExamModel, FollowUpModel, MembershipModel,
 } from "@/lib/server/models";
 import { withInstituteScope } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
@@ -240,15 +240,14 @@ async function getBatchPerformanceReport(ctx: AuthenticatedContext) {
     .exec();
 
   const batchData = await Promise.all(
-    batches.map(async (batch) => {
-      const doc = batch as any;
+    batches.map(async (doc) => {
       const feeStats = await StudentFeeModel.aggregate<{ _id: null; totalBilled: number; totalCollected: number }>([
         { $match: withInstituteScope(ctx, { batchId: doc._id }) },
         { $group: { _id: null, totalBilled: { $sum: "$netPayable" }, totalCollected: { $sum: "$paidAmount" } } },
       ]);
       const stats = feeStats[0] ?? { totalBilled: 0, totalCollected: 0 };
       const studentIds = (doc.studentIds as unknown[]) ?? [];
-      const maxCapacity = (doc.maxCapacity as number) ?? 0;
+      const maxCapacity = doc.maxCapacity ?? 0;
 
       return {
         id:             String(doc._id),
@@ -347,8 +346,8 @@ async function getFollowUpSummaryReport(ctx: AuthenticatedContext) {
 async function getExamPerformanceReport(ctx: AuthenticatedContext) {
   const exams = await ExamModel.find(withInstituteScope(ctx, {})).lean().exec();
 
-  const examRows = exams.map((doc: any) => {
-    const results: Array<{ marksObtained: number; isAbsent: boolean }> = doc.results ?? [];
+  const examRows = exams.map((doc) => {
+    const results = doc.results ?? [];
     const presentResults = results.filter((r) => !r.isAbsent);
     const totalStudents = results.length;
     const avgScore =
@@ -394,7 +393,7 @@ async function getFacultyLoadReport(ctx: AuthenticatedContext) {
     .exec();
 
   const facultyData = await Promise.all(
-    memberships.map(async (m: any) => {
+    memberships.map(async (m) => {
       const user = m.userId as { _id: mongoose.Types.ObjectId; name: string; subjects?: string[] } | null;
       if (!user) return null;
 
@@ -406,7 +405,7 @@ async function getFacultyLoadReport(ctx: AuthenticatedContext) {
         .exec();
 
       const studentCount = batches.reduce(
-        (sum: number, b: any) => sum + ((b.studentIds as unknown[]) ?? []).length,
+        (sum: number, b) => sum + ((b.studentIds as unknown[]) ?? []).length,
         0
       );
 
@@ -415,7 +414,7 @@ async function getFacultyLoadReport(ctx: AuthenticatedContext) {
         subject: (user.subjects ?? []).join(", "),
         batchCount: batches.length,
         studentCount,
-        batchNames: batches.map((b: any) => b.name as string),
+        batchNames: batches.map((b) => b.name as string),
       };
     })
   );
@@ -445,10 +444,10 @@ async function getDropoutRiskReport(ctx: AuthenticatedContext) {
     .exec();
 
   const rows = await Promise.all(
-    students.map(async (stu: any) => {
+    students.map(async (stu) => {
       const stuId = stu._id as mongoose.Types.ObjectId;
 
-      const [attendanceDocs, feeDocs, batch] = await Promise.all([
+      const [attendanceDocs, feeDocs] = await Promise.all([
         AttendanceModel.find(
           withInstituteScope(ctx, {
             date: { $gte: thirtyDaysAgoStr },
@@ -460,15 +459,19 @@ async function getDropoutRiskReport(ctx: AuthenticatedContext) {
         StudentFeeModel.findOne(withInstituteScope(ctx, { studentId: stuId }))
           .lean()
           .exec(),
-        stu.batchId
-          ? BatchModel.findById(stu.batchId).select("name").lean().exec()
-          : Promise.resolve(null),
       ]);
+
+      // Resolve the student's batch: students are linked to batches via their
+      // fee record (StudentFee.batchId); fall back to a legacy batchId field.
+      const batchRef = feeDocs?.batchId ?? (stu as { batchId?: mongoose.Types.ObjectId }).batchId;
+      const batch = batchRef
+        ? await BatchModel.findById(batchRef).select("name").lean().exec()
+        : null;
 
       // Compute attendance percent from embedded records
       let presentCount = 0;
       let totalRecords = 0;
-      for (const doc of attendanceDocs as any[]) {
+      for (const doc of attendanceDocs) {
         for (const rec of doc.records ?? []) {
           if (String(rec.studentId) === String(stuId)) {
             totalRecords++;
@@ -479,7 +482,7 @@ async function getDropoutRiskReport(ctx: AuthenticatedContext) {
       const attendancePercent =
         totalRecords > 0 ? Math.round((presentCount / totalRecords) * 100) : 100;
 
-      const dueAmount = (feeDocs as any)?.dueAmount ?? 0;
+      const dueAmount = feeDocs?.dueAmount ?? 0;
 
       let riskLevel: "high" | "medium" | "low";
       if (attendancePercent < 60 || dueAmount > 10000) {
@@ -492,7 +495,7 @@ async function getDropoutRiskReport(ctx: AuthenticatedContext) {
 
       return {
         name: `${stu.firstName ?? ""} ${stu.lastName ?? ""}`.trim(),
-        batchName: (batch as any)?.name ?? "—",
+        batchName: batch?.name ?? "—",
         attendancePercent,
         feeDue: dueAmount,
         riskLevel,
