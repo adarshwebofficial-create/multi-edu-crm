@@ -1,0 +1,7 @@
+{
+  "task_id": "task-mobile-nav-sheet",
+  "task_description": "Replace the mobile sidebar slide-in with an Apple-style bottom sheet that shows all nav items. On mobile (< 768px), tapping the 3-dot More button opens an iOS-style bottom drawer instead of the left sidebar. Desktop/tablet behavior is completely unchanged.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}
