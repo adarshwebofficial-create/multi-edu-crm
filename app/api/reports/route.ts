@@ -5,7 +5,7 @@ import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import type { AuthenticatedContext } from "@/lib/server/auth";
 import {
   StudentModel, LeadModel, BatchModel, StudentFeeModel,
-  AttendanceModel, ExamModel, FollowUpModel,
+  AttendanceModel, ExamModel, FollowUpModel, MembershipModel, UserModel,
 } from "@/lib/server/models";
 import { withInstituteScope } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
@@ -47,6 +47,9 @@ export async function GET(req: NextRequest) {
       case "student-growth":    return getStudentGrowthReport(ctx);
       case "revenue":           return getRevenueReport(ctx);
       case "followup-summary":  return getFollowUpSummaryReport(ctx);
+      case "exam-performance":  return getExamPerformanceReport(ctx);
+      case "faculty-load":      return getFacultyLoadReport(ctx);
+      case "dropout-risk":      return getDropoutRiskReport(ctx);
       default:                  return getOverviewReport(ctx);
     }
   });
@@ -335,6 +338,177 @@ async function getFollowUpSummaryReport(ctx: AuthenticatedContext) {
       byStatus: statusDistribution.map((d) => ({ status: d._id, count: d.count })),
       byType:   typeDistribution.map(  (d) => ({ type:   d._id, count: d.count })),
       overdue,
+    },
+  };
+}
+
+// ── Exam Performance Report ───────────────────────────────────────────────────
+
+async function getExamPerformanceReport(ctx: AuthenticatedContext) {
+  const exams = await ExamModel.find(withInstituteScope(ctx, {})).lean().exec();
+
+  const examRows = exams.map((doc: any) => {
+    const results: Array<{ marksObtained: number; isAbsent: boolean }> = doc.results ?? [];
+    const presentResults = results.filter((r) => !r.isAbsent);
+    const totalStudents = results.length;
+    const avgScore =
+      presentResults.length > 0
+        ? Math.round(presentResults.reduce((sum, r) => sum + (r.marksObtained ?? 0), 0) / presentResults.length)
+        : 0;
+    const passingMarks = doc.passingMarks ?? 0;
+    const passCount = presentResults.filter((r) => r.marksObtained >= passingMarks).length;
+    const passRate =
+      presentResults.length > 0 ? Math.round((passCount / presentResults.length) * 100) : 0;
+    const marks = presentResults.map((r) => r.marksObtained ?? 0);
+    const highestScore = marks.length > 0 ? Math.max(...marks) : 0;
+    const lowestScore = marks.length > 0 ? Math.min(...marks) : 0;
+
+    return {
+      examName: doc.title ?? "—",
+      subject: doc.subject ?? "—",
+      totalStudents,
+      avgScore,
+      passRate,
+      highestScore,
+      lowestScore,
+    };
+  });
+
+  return {
+    report: "exam-performance",
+    data: {
+      exams: examRows,
+      totalExams: examRows.length,
+    },
+  };
+}
+
+// ── Faculty Load Report ───────────────────────────────────────────────────────
+
+async function getFacultyLoadReport(ctx: AuthenticatedContext) {
+  const memberships = await MembershipModel.find(
+    withInstituteScope(ctx, { role: { $nin: ["student", "parent"] }, status: "active" })
+  )
+    .populate<{ userId: { _id: mongoose.Types.ObjectId; name: string; subjects?: string[] } }>("userId", "name subjects")
+    .lean()
+    .exec();
+
+  const facultyData = await Promise.all(
+    memberships.map(async (m: any) => {
+      const user = m.userId as { _id: mongoose.Types.ObjectId; name: string; subjects?: string[] } | null;
+      if (!user) return null;
+
+      const batches = await BatchModel.find(
+        withInstituteScope(ctx, { facultyId: user._id })
+      )
+        .select("name studentIds")
+        .lean()
+        .exec();
+
+      const studentCount = batches.reduce(
+        (sum: number, b: any) => sum + ((b.studentIds as unknown[]) ?? []).length,
+        0
+      );
+
+      return {
+        name: user.name,
+        subject: (user.subjects ?? []).join(", "),
+        batchCount: batches.length,
+        studentCount,
+        batchNames: batches.map((b: any) => b.name as string),
+      };
+    })
+  );
+
+  const filtered = facultyData.filter(Boolean) as NonNullable<(typeof facultyData)[number]>[];
+
+  return {
+    report: "faculty-load",
+    data: {
+      faculty: filtered,
+      totalFaculty: filtered.length,
+    },
+  };
+}
+
+// ── Dropout Risk Report ───────────────────────────────────────────────────────
+// NOTE: This is an O(n) per-student query. Acceptable for institutes with <500 students.
+// For larger institutes, replace with a MongoDB aggregation pipeline.
+
+async function getDropoutRiskReport(ctx: AuthenticatedContext) {
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().slice(0, 10);
+
+  const students = await StudentModel.find(withInstituteScope(ctx, { status: "active" }))
+    .limit(100)
+    .lean()
+    .exec();
+
+  const rows = await Promise.all(
+    students.map(async (stu: any) => {
+      const stuId = stu._id as mongoose.Types.ObjectId;
+
+      const [attendanceDocs, feeDocs, batch] = await Promise.all([
+        AttendanceModel.find(
+          withInstituteScope(ctx, {
+            date: { $gte: thirtyDaysAgoStr },
+            "records.studentId": stuId,
+          })
+        )
+          .lean()
+          .exec(),
+        StudentFeeModel.findOne(withInstituteScope(ctx, { studentId: stuId }))
+          .lean()
+          .exec(),
+        stu.batchId
+          ? BatchModel.findById(stu.batchId).select("name").lean().exec()
+          : Promise.resolve(null),
+      ]);
+
+      // Compute attendance percent from embedded records
+      let presentCount = 0;
+      let totalRecords = 0;
+      for (const doc of attendanceDocs as any[]) {
+        for (const rec of doc.records ?? []) {
+          if (String(rec.studentId) === String(stuId)) {
+            totalRecords++;
+            if (rec.status === "present" || rec.status === "late") presentCount++;
+          }
+        }
+      }
+      const attendancePercent =
+        totalRecords > 0 ? Math.round((presentCount / totalRecords) * 100) : 100;
+
+      const dueAmount = (feeDocs as any)?.dueAmount ?? 0;
+
+      let riskLevel: "high" | "medium" | "low";
+      if (attendancePercent < 60 || dueAmount > 10000) {
+        riskLevel = "high";
+      } else if (attendancePercent < 75 || dueAmount > 0) {
+        riskLevel = "medium";
+      } else {
+        riskLevel = "low";
+      }
+
+      return {
+        name: `${stu.firstName ?? ""} ${stu.lastName ?? ""}`.trim(),
+        batchName: (batch as any)?.name ?? "—",
+        attendancePercent,
+        feeDue: dueAmount,
+        riskLevel,
+      };
+    })
+  );
+
+  const highRiskCount = rows.filter((r) => r.riskLevel === "high").length;
+  const mediumRiskCount = rows.filter((r) => r.riskLevel === "medium").length;
+
+  return {
+    report: "dropout-risk",
+    data: {
+      students: rows,
+      highRiskCount,
+      mediumRiskCount,
     },
   };
 }

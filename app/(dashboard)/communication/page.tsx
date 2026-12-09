@@ -1,3 +1,4 @@
+// TEMPORARILY DISABLED — WhatsApp API integration pending. Re-enable in components/shared/Sidebar.tsx ALL_NAV_ITEMS when ready.
 "use client";
 import React, { useState } from "react";
 import { cn } from "@/lib/utils";

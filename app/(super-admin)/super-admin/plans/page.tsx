@@ -49,7 +49,7 @@ function TogglePill({
       onClick={() => onChange(!value)}
       className={cn(
         "relative inline-flex flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
-        value ? "bg-emerald-500" : "bg-slate-200"
+        value ? "bg-emerald-500" : "bg-[var(--color-hairline-strong)]"
       )}
       aria-pressed={value}
     >

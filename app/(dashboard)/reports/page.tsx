@@ -23,10 +23,10 @@ const REPORTS = [
   { id: "revenue"        as ReportId, title: "Revenue Report",          desc: "Collected vs pending vs forecast breakdown by batch and month",       tag: "Finance",    icon: <PiCurrencyInr size={16} />, apiReport: "revenue" },
   { id: "lead_roi"       as ReportId, title: "Lead Source ROI",          desc: "Lead-to-enrollment conversion and revenue per acquisition source",    tag: "Marketing",  icon: <PiUsers size={16} />,       apiReport: "lead-conversion" },
   { id: "batch_profit"   as ReportId, title: "Batch Profitability",      desc: "Revenue, capacity utilization, and cost per batch",                  tag: "Finance",    icon: <PiCalendarBlank size={16} />, apiReport: "batch-performance" },
-  { id: "exam_perf"      as ReportId, title: "Exam Performance Trends",  desc: "Institute-wide score trends across tests and batches",               tag: "Academic",   icon: <PiExam size={16} />,         apiReport: null },
+  { id: "exam_perf"      as ReportId, title: "Exam Performance Trends",  desc: "Institute-wide score trends across tests and batches",               tag: "Academic",   icon: <PiExam size={16} />,         apiReport: "exam-performance" },
   { id: "attendance"     as ReportId, title: "Attendance Compliance",    desc: "Weekly attendance rates per batch with below-75% alerts",            tag: "Academic",   icon: <PiCheckSquare size={16} />,  apiReport: "attendance" },
-  { id: "faculty_load"   as ReportId, title: "Faculty Load Report",      desc: "Weekly teaching hours, batch count, and student coverage per faculty",tag: "Operations", icon: <PiChalkboardTeacher size={16} />, apiReport: null },
-  { id: "dropout"        as ReportId, title: "Dropout Risk Summary",     desc: "All at-risk students ranked by dropout score with intervention notes",tag: "Retention",  icon: <PiPulse size={16} />,        apiReport: null },
+  { id: "faculty_load"   as ReportId, title: "Faculty Load Report",      desc: "Weekly teaching hours, batch count, and student coverage per faculty",tag: "Operations", icon: <PiChalkboardTeacher size={16} />, apiReport: "faculty-load" },
+  { id: "dropout"        as ReportId, title: "Dropout Risk Summary",     desc: "All at-risk students ranked by dropout score with intervention notes",tag: "Retention",  icon: <PiPulse size={16} />,        apiReport: "dropout-risk" },
   { id: "fee_collection" as ReportId, title: "Fee Collection Summary",   desc: "Installment-wise collection rates and defaulter aging report",       tag: "Finance",    icon: <PiWarning size={16} />,      apiReport: "fee-collection" },
 ];
 
@@ -198,12 +198,50 @@ function BatchProfitReport({ data }: { data?: ReportData }) {
   );
 }
 
-function ExamPerfReport({ data: _ }: { data?: ReportData }) {
+function ExamPerfReport({ data }: { data?: ReportData }) {
+  const r = data as any;
+  const exams: Array<{
+    examName: string; subject: string; totalStudents: number;
+    avgScore: number; passRate: number; highestScore: number; lowestScore: number;
+  }> = r?.exams ?? [];
+
+  if (exams.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <PiExam size={32} className="text-[var(--color-ink-muted)] mb-3" />
+        <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+        <p className="text-xs text-[var(--color-ink-muted)] mt-1">Exam performance trends will appear once test results are recorded.</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <PiExam size={32} className="text-[var(--color-ink-muted)] mb-3" />
-      <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
-      <p className="text-xs text-[var(--color-ink-muted)] mt-1">Exam performance trends will appear once test results are recorded.</p>
+    <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
+      <table>
+        <thead>
+          <tr>
+            <th>Exam Name</th><th>Subject</th><th>Students</th>
+            <th>Avg Score</th><th>Pass Rate</th><th>Highest</th><th>Lowest</th>
+          </tr>
+        </thead>
+        <tbody>
+          {exams.map((e, idx) => (
+            <tr key={e.examName + idx}>
+              <td className="font-heading font-600 text-sm">{e.examName}</td>
+              <td className="text-sm text-[var(--color-ink-secondary)]">{e.subject}</td>
+              <td className="font-mono text-sm">{e.totalStudents}</td>
+              <td className="font-mono text-sm">{e.avgScore}</td>
+              <td>
+                <span className={cn("font-mono text-sm font-600", e.passRate >= 80 ? "text-[var(--color-success)]" : e.passRate >= 50 ? "text-[var(--color-gold-text)]" : "text-[var(--color-danger)]")}>
+                  {e.passRate}%
+                </span>
+              </td>
+              <td className="font-mono text-sm text-[var(--color-success)]">{e.highestScore}</td>
+              <td className="font-mono text-sm text-[var(--color-danger)]">{e.lowestScore}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -244,22 +282,120 @@ function AttendanceReport({ data }: { data?: ReportData }) {
   );
 }
 
-function FacultyLoadReport({ data: _ }: { data?: ReportData }) {
+function FacultyLoadReport({ data }: { data?: ReportData }) {
+  const r = data as any;
+  const faculty: Array<{
+    name: string; subject: string; batchCount: number;
+    studentCount: number; batchNames: string[];
+  }> = r?.faculty ?? [];
+
+  if (faculty.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <PiChalkboardTeacher size={32} className="text-[var(--color-ink-muted)] mb-3" />
+        <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+        <p className="text-xs text-[var(--color-ink-muted)] mt-1">Faculty load data will appear once batch assignments are configured.</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <PiChalkboardTeacher size={32} className="text-[var(--color-ink-muted)] mb-3" />
-      <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
-      <p className="text-xs text-[var(--color-ink-muted)] mt-1">Faculty load data will appear once batch assignments are configured.</p>
+    <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
+      <table>
+        <thead>
+          <tr>
+            <th>Faculty Name</th><th>Subject(s)</th><th>Batches</th>
+            <th>Total Students</th><th>Batch Names</th>
+          </tr>
+        </thead>
+        <tbody>
+          {faculty.map((f, idx) => (
+            <tr key={f.name + idx}>
+              <td className="font-heading font-600 text-sm">{f.name}</td>
+              <td className="text-sm text-[var(--color-ink-secondary)]">{f.subject || "—"}</td>
+              <td className="font-mono text-sm">{f.batchCount}</td>
+              <td className="font-mono text-sm">{f.studentCount}</td>
+              <td className="text-xs text-[var(--color-ink-secondary)]">{f.batchNames.join(", ") || "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-function DropoutReport({ data: _ }: { data?: ReportData }) {
+function DropoutReport({ data }: { data?: ReportData }) {
+  const r = data as any;
+  const students: Array<{
+    name: string; batchName: string; attendancePercent: number;
+    feeDue: number; riskLevel: "high" | "medium" | "low";
+  }> = r?.students ?? [];
+  const highRiskCount: number = r?.highRiskCount ?? 0;
+  const mediumRiskCount: number = r?.mediumRiskCount ?? 0;
+
+  if (students.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <PiPulse size={32} className="text-[var(--color-ink-muted)] mb-3" />
+        <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+        <p className="text-xs text-[var(--color-ink-muted)] mt-1">Dropout risk scores will appear once student activity data accumulates.</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <PiPulse size={32} className="text-[var(--color-ink-muted)] mb-3" />
-      <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
-      <p className="text-xs text-[var(--color-ink-muted)] mt-1">Dropout risk scores will appear once student activity data accumulates.</p>
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        {[
+          { label: "High Risk Students",   value: `${highRiskCount}`,   color: "var(--color-danger)" },
+          { label: "Medium Risk Students", value: `${mediumRiskCount}`, color: "var(--color-gold-text)" },
+          { label: "Total Monitored",      value: `${students.length}`, color: "var(--color-ink)" },
+        ].map(({ label, value, color }) => (
+          <div key={label} className="bg-[var(--color-canvas)] border border-[var(--color-hairline)] rounded-[var(--radius-sm)] p-4">
+            <p className="text-[10px] font-heading font-600 uppercase tracking-wide text-[var(--color-ink-muted)]">{label}</p>
+            <p className="font-mono font-500 text-2xl mt-1" style={{ color }}>{value}</p>
+          </div>
+        ))}
+      </div>
+      <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Student Name</th><th>Batch</th><th>Attendance %</th>
+              <th>Fee Due</th><th>Risk Level</th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((s, idx) => (
+              <tr key={s.name + idx}>
+                <td className="font-heading font-600 text-sm">{s.name}</td>
+                <td className="text-sm text-[var(--color-ink-secondary)]">{s.batchName}</td>
+                <td>
+                  <span className={cn("font-mono text-sm font-600",
+                    s.attendancePercent < 60 ? "text-[var(--color-danger)]" :
+                    s.attendancePercent < 75 ? "text-[var(--color-gold-text)]" :
+                    "text-[var(--color-success)]"
+                  )}>
+                    {s.attendancePercent}%
+                  </span>
+                </td>
+                <td className="font-mono text-sm" style={{ color: s.feeDue > 0 ? "var(--color-danger)" : "var(--color-ink-muted)" }}>
+                  {s.feeDue > 0 ? `₹${s.feeDue.toLocaleString("en-IN")}` : "—"}
+                </td>
+                <td>
+                  <span className={cn("badge",
+                    s.riskLevel === "high" ? "badge-danger" :
+                    s.riskLevel === "medium" ? "badge-gold" :
+                    "badge-neutral"
+                  )}>
+                    {s.riskLevel.charAt(0).toUpperCase() + s.riskLevel.slice(1)}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

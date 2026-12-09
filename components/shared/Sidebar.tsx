@@ -68,14 +68,15 @@ export const ALL_NAV_ITEMS: NavItem[] = [
     recommendedPlan: "starter",
     lockDescription: "Announcements & notice board broadcasting Starter plan (₹50/mo) aur usse upar mein available hai.",
   },
-  {
-    label: "Communication",
-    href: "/communication",
-    icon: <PiChatTeardropDots size={18} />,
-    requiredFeature: "whatsAppAlerts",
-    recommendedPlan: "growth",
-    lockDescription: "WhatsApp Parent Alerts aur Communication Hub Growth plan (₹70/mo) se unlock hota hai.",
-  },
+  // TODO: enable when WhatsApp API is integrated
+  // {
+  //   label: "Communication",
+  //   href: "/communication",
+  //   icon: <PiChatTeardropDots size={18} />,
+  //   requiredFeature: "whatsAppAlerts",
+  //   recommendedPlan: "growth",
+  //   lockDescription: "WhatsApp Parent Alerts aur Communication Hub Growth plan (₹70/mo) se unlock hota hai.",
+  // },
   {
     label: "Reports",
     href: "/reports",

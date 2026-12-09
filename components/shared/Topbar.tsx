@@ -157,7 +157,7 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
 
       {/* Right actions */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
-        {/* Branch / Institute Campus Badge */}
+        {/* Branch / Institute Campus Badge — display only, not a dropdown */}
         <div className="relative hidden sm:block">
           <div
             className={cn(

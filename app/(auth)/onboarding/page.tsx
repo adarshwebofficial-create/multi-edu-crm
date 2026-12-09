@@ -65,6 +65,7 @@ export default function OnboardingPage() {
     setLogoUploading(true);
 
     // Show instant local preview while upload happens in background
+    if (logoPreview) URL.revokeObjectURL(logoPreview);
     const previewUrl = URL.createObjectURL(file);
     setLogoPreview(previewUrl);
     setLogoUrl(""); // clear previous URL until new one comes back
@@ -89,6 +90,7 @@ export default function OnboardingPage() {
 
       if (!res.ok || !json.success) {
         setLogoError("Logo upload failed. Please try a different image and try again.");
+        if (logoPreview) URL.revokeObjectURL(logoPreview);
         setLogoPreview("");
         return;
       }
@@ -97,6 +99,7 @@ export default function OnboardingPage() {
       setLogoUrl(json.data?.secure_url || json.secure_url || "");
     } catch {
       setLogoError("Could not upload logo. Please check your connection and try again.");
+      if (logoPreview) URL.revokeObjectURL(logoPreview);
       setLogoPreview("");
     } finally {
       setLogoUploading(false);
@@ -109,9 +112,15 @@ export default function OnboardingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // Pre-fill from auth context once hydrated — runs only once
-  const prefilled = React.useRef(false);
+  // Revoke blob URL on unmount or when logoPreview changes (memory leak prevention)
   useEffect(() => {
+    return () => {
+      if (logoPreview) URL.revokeObjectURL(logoPreview);
+    };
+  }, [logoPreview]);
+
+  // Pre-fill from auth context once hydrated — runs only once
+  const prefilled = React.useRef(false);  useEffect(() => {
     if (!hydrated || authLoading) return;
 
     // Don't redirect if the celebration modal is showing — let it handle navigation

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import {
   PiMagnifyingGlass, PiStudent, PiUsers, PiCalendarBlank,
   PiArrowRight, PiGauge, PiCurrencyInr, PiCheckSquare,
-  PiExam, PiChalkboardTeacher, PiX
+  PiExam, PiChalkboardTeacher, PiX, PiSpinner
 } from "react-icons/pi";
 
 interface CommandPaletteProps {
@@ -38,16 +38,85 @@ const navCommands: CommandItem[] = [
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [liveResults, setLiveResults] = useState<{ students: CommandItem[]; batches: CommandItem[] }>({ students: [], batches: [] });
+  const [liveLoading, setLiveLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     if (open) {
       setQuery("");
       setSelectedIndex(0);
+      setLiveResults({ students: [], batches: [] });
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [open]);
+
+  // Debounced live search
+  useEffect(() => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+
+    if (query.trim().length < 2) {
+      setLiveResults({ students: [], batches: [] });
+      setLiveLoading(false);
+      return;
+    }
+
+    setLiveLoading(true);
+    searchTimerRef.current = setTimeout(async () => {
+      try {
+        const encoded = encodeURIComponent(query);
+        const [studRes, batchRes] = await Promise.all([
+          fetch(`/api/students?search=${encoded}&limit=5`),
+          fetch(`/api/batches?search=${encoded}&limit=3`),
+        ]);
+
+        const [studJson, batchJson] = await Promise.all([
+          studRes.json(),
+          batchRes.json(),
+        ]);
+
+        const students: CommandItem[] = (studJson?.data?.data ?? []).map((s: any) => ({
+          id: "live-s-" + s.id,
+          type: "student" as const,
+          label: s.fullName ?? `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim(),
+          sub: s.admissionNumber ?? "",
+          href: "/students/" + s.id,
+          icon: <PiStudent size={15} />,
+        }));
+
+        const batches: CommandItem[] = (batchJson?.data?.data ?? []).map((b: any) => ({
+          id: "live-b-" + b.id,
+          type: "batch" as const,
+          label: b.name,
+          sub: b.course + (b.subject ? " · " + b.subject : ""),
+          href: "/batches/" + b.id,
+          icon: <PiCalendarBlank size={15} />,
+        }));
+
+        setLiveResults({ students, batches });
+      } catch {
+        // fail silently — keep existing nav commands functional
+      } finally {
+        setLiveLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, [query]);
+
+  const allItems = [...navCommands, ...liveResults.students, ...liveResults.batches];
+
+  const filteredItems = query.trim()
+    ? allItems.filter(
+        (item) =>
+          item.label.toLowerCase().includes(query.toLowerCase()) ||
+          item.sub?.toLowerCase().includes(query.toLowerCase())
+      )
+    : navCommands;
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -72,17 +141,6 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   });
-
-  // TODO: wire live search API for students/leads/batches
-  const allItems = [...navCommands];
-
-  const filteredItems = query.trim()
-    ? allItems.filter(
-        (item) =>
-          item.label.toLowerCase().includes(query.toLowerCase()) ||
-          item.sub?.toLowerCase().includes(query.toLowerCase())
-      )
-    : navCommands;
 
   function handleSelect(item: CommandItem) {
     if (item.href) {
@@ -149,9 +207,17 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
           {/* Results */}
           <div className="max-h-[360px] overflow-y-auto p-2">
-            {filteredItems.length === 0 && (
+            {/* Loading spinner for live search */}
+            {liveLoading && (
+              <div className="flex items-center gap-2 px-3 py-2 text-[11px] text-[var(--color-ink-muted)]">
+                <PiSpinner size={13} className="animate-spin flex-shrink-0" />
+                <span>Searching…</span>
+              </div>
+            )}
+
+            {filteredItems.length === 0 && !liveLoading && (
               <div className="py-10 text-center text-sm text-[var(--color-ink-muted)]">
-                No results for "{query}"
+                No results for &quot;{query}&quot;
               </div>
             )}
             {Object.entries(groups).map(([groupName, items]) => (
