@@ -1,5 +1,41 @@
 {
-  "verdict": "PENDING",
-  "findings": [],
-  "reviewDoc": null
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "label": "Faculty-load includes non-teaching roles",
+      "severity": "non-blocking",
+      "confidence": "confirmed",
+      "description": "The faculty-load query filters role: { $nin: [\"student\", \"parent\"] }, so institute owners, admins, counselors, accountants and platform super admins all appear as \"faculty\" rows with zero batches. totalFaculty and the report title mislead.",
+      "action": "Filter to the teacher role (or an explicit teaching-role list) in getFacultyLoadReport."
+    },
+    {
+      "label": "No-attendance students treated as 100% attendance",
+      "severity": "non-blocking",
+      "confidence": "confirmed",
+      "description": "In getDropoutRiskReport, totalRecords === 0 yields attendancePercent = 100, so a student with no recorded sessions never flags as at-risk even though zero engagement is the strongest dropout signal.",
+      "action": "Default attendancePercent to 0 (or a distinct \"unknown\" band) when a student has no attendance records."
+    },
+    {
+      "label": "Dropout report hard cap of 100 students, silently",
+      "severity": "non-blocking",
+      "confidence": "confirmed",
+      "description": ".limit(100) with no pagination, sort, or truncation indicator; institutes with more students get an arbitrary insertion-ordered subset and the \"Total Monitored\" card shows 100.",
+      "action": "Sort by risk (or at minimum surface the truncation), and replace the per-student query loop with an aggregation as the in-code TODO notes."
+    },
+    {
+      "label": "Live-search results re-filtered client-side",
+      "severity": "non-blocking",
+      "confidence": "likely",
+      "description": "Command palette API hits survive only if the item's label or sub contains the raw query substring, so server matches keyed on phone, email, or other fields are silently discarded.",
+      "action": "Skip the client substring filter for server-returned items, or include the server's match field in the item's searchable text."
+    },
+    {
+      "label": "No ordering guard on live-search fetches",
+      "severity": "non-blocking",
+      "confidence": "possible",
+      "description": "A slow earlier fetch response can resolve after a later one and overwrite fresher results when the user pauses twice in quick succession. Impact is small because the client filter drops most stale rows.",
+      "action": "Guard with a request sequence counter or AbortController when the palette is next touched."
+    }
+  ],
+  "reviewDoc": ".agents/tasks/prod-fixes-review.md"
 }
