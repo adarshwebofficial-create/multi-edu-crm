@@ -1,0 +1,31 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": 1,
+      "label": "Uniform ascending sort on all followup tabs",
+      "detail": "listFollowUps sorts by scheduledAt: 1 for every query. The 'All' and 'Completed' tabs show oldest follow-ups first. Fix: sort({ scheduledAt: overdue ? 1 : -1 }).",
+      "severity": "blocking",
+      "confidence": "confirmed",
+      "file": "lib/server/followup-service.ts",
+      "line": 144
+    },
+    {
+      "id": 2,
+      "label": "overdueCount badge uses page-local data",
+      "detail": "overdueCount in followups/page.tsx is derived from the current tab's fetch result (default limit 20). On the 'All' tab it under-reports the true institute-wide overdue count. Fix: fetch overdue total separately or read it from pagination.total when on the overdue tab.",
+      "severity": "blocking",
+      "confidence": "confirmed",
+      "file": "app/(dashboard)/followups/page.tsx"
+    },
+    {
+      "id": 3,
+      "label": "Fee defaulters: daysOverdue edge case silently zeroes",
+      "detail": "Fee records with dueAmount > 0 but no past-due installments report daysOverdue: 0 and appear as 'Moderate' urgency. This conflates them with genuinely recent overdue accounts. Consider a UI label ('No overdue installment') or filtering them to a separate row style.",
+      "severity": "advisory",
+      "confidence": "confirmed",
+      "file": "app/api/reports/route.ts"
+    }
+  ],
+  "reviewDoc": "c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm\\.agents\\tasks\\production-fixes-review.md"
+}

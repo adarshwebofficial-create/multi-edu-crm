@@ -1,0 +1,38 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "id": 1,
+      "label": "Chart components not imported anywhere",
+      "severity": "minor",
+      "confidence": "confirmed",
+      "description": "RevenueChart and LeadFunnelChart were refactored to accept a data prop but are not imported by any page. They are dead exports with zero user-facing effect until a consuming page wires them up.",
+      "action": "Import and pass data from the dashboard or a reports widget, or explicitly document as deferred work."
+    },
+    {
+      "id": 2,
+      "label": "Followups overdue tab silently truncated by pagination",
+      "severity": "minor",
+      "confidence": "confirmed",
+      "description": "The overdue tab fetches status=pending (limit=20, sorted scheduledAt DESC), then narrows client-side to scheduledAt < now. Overdue follow-ups ranked below the 20th position in the pending list will not appear. The service already has a getOverdueFollowUps function with a server-side $lt filter that solves this.",
+      "action": "Expose getOverdueFollowUps via a /api/followups/overdue route (or add an overdue=true query param to the existing route) and call it when activeTab === overdue."
+    },
+    {
+      "id": 3,
+      "label": "FeeCollectionReport defaulters table always empty",
+      "severity": "minor",
+      "confidence": "confirmed",
+      "description": "FeeCollectionReport reads r?.defaulters ?? [] but the fee-collection API returns statusBreakdown, not defaulters. The defaulters table row will show 'No defaulter records yet.' even when overdue fees exist in the database.",
+      "action": "Add a defaulters array to the /api/reports?report=fee-collection response shape, or update FeeCollectionReport to derive the defaulters list from statusBreakdown."
+    },
+    {
+      "id": 4,
+      "label": "Communication Automation Rules tab renders hardcoded rule objects",
+      "severity": "informational",
+      "confidence": "confirmed",
+      "description": "Four rule rows are defined as a literal array inline in JSX. Toggle switches are display-only with no click handler or API call. Not sourced from @/lib/data/mock but functionally equivalent placeholder content.",
+      "action": "Track for a future automation rules implementation pass."
+    }
+  ],
+  "reviewDoc": "c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm\\.agents\\tasks\\dummy-data-removal-review.md"
+}
