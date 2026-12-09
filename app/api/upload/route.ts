@@ -20,11 +20,15 @@ import { NextRequest } from "next/server";
 import { withApiHandler, ApiError } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/server/auth";
 import { uploadToCloudinary } from "@/lib/server/cloudinary";
+import { assertStorageQuota, incrementStorage } from "@/lib/server/storage";
 
 // ── Allowlists ────────────────────────────────────────────────────────────────
 
 /** Only these Cloudinary folders are permitted — prevents path traversal */
 const ALLOWED_FOLDERS = new Set(["students/avatars", "students/documents", "institutes/logos"]);
+
+/** Folders that are infrastructure uploads — skip storage quota */
+const INFRASTRUCTURE_FOLDERS = new Set(["students/avatars", "institutes/logos"]);
 
 /** Only these MIME types are permitted — no executables, scripts, or unknown types */
 const ALLOWED_MIME_TYPES = new Set([
@@ -67,7 +71,7 @@ function estimateDecodedBytes(dataUri: string): number {
 
 export async function POST(req: NextRequest) {
   return withApiHandler(async () => {
-    await requireAuth();
+    const ctx = await requireAuth();
 
     let body: unknown;
     try {
@@ -144,6 +148,17 @@ export async function POST(req: NextRequest) {
         : `student_${studentId}`;
     }
 
+    // ── Quota check for content uploads (not infrastructure folders) ──────
+    const isContentUpload = !INFRASTRUCTURE_FOLDERS.has(folder as string);
+    if (isContentUpload && ctx.institute && (ctx.institute as any)._id !== "super_admin") {
+      const estimatedUploadBytes = estimateDecodedBytes(file as string);
+      await assertStorageQuota(
+        ctx.institute._id.toString(),
+        estimatedUploadBytes,
+        ctx.institute
+      );
+    }
+
     // ── Upload to Cloudinary ──────────────────────────────────────────────
     const isAvatar = folder === "students/avatars";
     const isLogo = folder === "institutes/logos";
@@ -158,6 +173,11 @@ export async function POST(req: NextRequest) {
         ? [{ width: 400, height: 400, crop: "pad", background: "transparent", fetch_format: "webp", quality: "auto" }]
         : undefined,
     });
+
+    // ── Increment storage counter for content uploads ─────────────────────
+    if (isContentUpload && ctx.institute && (ctx.institute as any)._id !== "super_admin") {
+      await incrementStorage(ctx.institute._id.toString(), result.bytes);
+    }
 
     return result;
   });

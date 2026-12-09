@@ -9,6 +9,7 @@ import { StudentModel } from "@/lib/server/models";
 import { withInstituteScope } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
 import { getPlanConfig } from "@/lib/plans";
+import { assertStorageQuota, incrementStorage } from "@/lib/server/storage";
 
 const STUDENT_READ_ROLES = [
   "institute_owner",
@@ -33,12 +34,12 @@ async function safeUploadFile(
     resourceType?: "image" | "video" | "raw" | "auto";
     transformation?: object[];
   }
-): Promise<string> {
+): Promise<{ url: string; bytes: number }> {
   try {
     const uploadRes = await uploadFileToCloudinary(file, options);
     if (uploadRes?.secure_url) {
       logger.info("Cloudinary upload successful", { url: uploadRes.secure_url });
-      return uploadRes.secure_url;
+      return { url: uploadRes.secure_url, bytes: uploadRes.bytes };
     }
   } catch (err) {
     logger.warn("Cloudinary upload failed, falling back to data URL", {
@@ -49,7 +50,10 @@ async function safeUploadFile(
   // Graceful fallback: convert to base64 Data URL so enrollment NEVER fails!
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
-  return `data:${file.type || "application/octet-stream"};base64,${buffer.toString("base64")}`;
+  return {
+    url: `data:${file.type || "application/octet-stream"};base64,${buffer.toString("base64")}`,
+    bytes: file.size,
+  };
 }
 
 export async function GET(req: NextRequest) {
@@ -126,18 +130,20 @@ export async function POST(req: NextRequest) {
         (profilePhoto as File).size > 0
       ) {
         const file = profilePhoto as File;
-        const photoUrl = await safeUploadFile(file, {
+        const uploadResult = await safeUploadFile(file, {
           folder: "students/avatars",
           resourceType: "image",
           transformation: [
             { width: 400, height: 400, crop: "fill", gravity: "face", fetch_format: "webp", quality: "auto" },
           ],
         });
+        const photoUrl = uploadResult.url;
         fields.photoUrl = photoUrl;
         fields.avatar = photoUrl;
         fields.avatarUrl = photoUrl;
         fields.profileImage = photoUrl;
         fields.profilePictureUrl = photoUrl;
+        // avatars are infrastructure uploads — no storage quota increment
       }
 
       // 2. Student Aadhaar Card -> Cloudinary students/documents (with fallback)
@@ -149,18 +155,20 @@ export async function POST(req: NextRequest) {
         (aadhaarCard as File).size > 0
       ) {
         const file = aadhaarCard as File;
-        const fileUrl = await safeUploadFile(file, {
+        await assertStorageQuota(ctx.institute._id.toString(), file.size, ctx.institute);
+        const uploadResult = await safeUploadFile(file, {
           folder: "students/documents",
           resourceType: "auto",
         });
+        await incrementStorage(ctx.institute._id.toString(), uploadResult.bytes);
         documents.push({
           id: "doc_aadhaar_" + Date.now(),
           title: "Student Aadhaar Card",
           name: "Student Aadhaar Card",
           type: "aadhaar_student",
           fileType: "aadhaar_student",
-          fileUrl,
-          url: fileUrl,
+          fileUrl: uploadResult.url,
+          url: uploadResult.url,
           fileSize: Math.round(file.size / 1024) + " KB",
           uploadedAt: new Date(),
         });
@@ -175,18 +183,20 @@ export async function POST(req: NextRequest) {
         (parentsAadhaar as File).size > 0
       ) {
         const file = parentsAadhaar as File;
-        const fileUrl = await safeUploadFile(file, {
+        await assertStorageQuota(ctx.institute._id.toString(), file.size, ctx.institute);
+        const uploadResult = await safeUploadFile(file, {
           folder: "students/documents",
           resourceType: "auto",
         });
+        await incrementStorage(ctx.institute._id.toString(), uploadResult.bytes);
         documents.push({
           id: "doc_parent_aadhaar_" + Date.now(),
           title: "Parent / Guardian Aadhaar",
           name: "Parent / Guardian Aadhaar",
           type: "aadhaar_guardian",
           fileType: "aadhaar_guardian",
-          fileUrl,
-          url: fileUrl,
+          fileUrl: uploadResult.url,
+          url: uploadResult.url,
           fileSize: Math.round(file.size / 1024) + " KB",
           uploadedAt: new Date(),
         });
@@ -201,18 +211,20 @@ export async function POST(req: NextRequest) {
         (marksheet as File).size > 0
       ) {
         const file = marksheet as File;
-        const fileUrl = await safeUploadFile(file, {
+        await assertStorageQuota(ctx.institute._id.toString(), file.size, ctx.institute);
+        const uploadResult = await safeUploadFile(file, {
           folder: "students/documents",
           resourceType: "auto",
         });
+        await incrementStorage(ctx.institute._id.toString(), uploadResult.bytes);
         documents.push({
           id: "doc_marksheet_" + Date.now(),
           title: "Marksheet",
           name: "Marksheet",
           type: "marksheet",
           fileType: "marksheet",
-          fileUrl,
-          url: fileUrl,
+          fileUrl: uploadResult.url,
+          url: uploadResult.url,
           fileSize: Math.round(file.size / 1024) + " KB",
           uploadedAt: new Date(),
         });

@@ -6,6 +6,7 @@ import { ensureMongoConnected } from "./db";
 import { MaterialCreateInput } from "./validation";
 import { uploadFileToCloudinary } from "./cloudinary";
 import { logger } from "./logger";
+import { assertStorageQuota, incrementStorage, decrementStorage } from "./storage";
 
 type LeanDoc = any;
 
@@ -64,21 +65,25 @@ export async function createMaterial(ctx: AuthenticatedContext, data: MaterialCr
   let fileUrl: string | undefined = data.fileUrl || undefined;
   let fileName = data.fileName || undefined;
   let fileSize = data.fileSize || undefined;
+  let fileSizeBytesVal: number | undefined = undefined;
 
   // If file provided via multipart, upload to Cloudinary
   if (file && file.size > 0) {
     try {
+      // ── Quota check BEFORE upload ──
+      await assertStorageQuota(instituteId.toString(), file.size, ctx.institute);
+
       const res = await uploadFileToCloudinary(file, { folder: "study-materials", resourceType: "auto" });
       if (res?.secure_url) {
         fileUrl = res.secure_url;
         fileName = file.name;
         fileSize = Math.round(file.size / 1024) + " KB";
+        fileSizeBytesVal = res.bytes ?? file.size;
         logger.info("Study material uploaded", { url: res.secure_url });
       }
     } catch (err) {
       logger.warn("Material upload failed", { error: (err as Error).message });
-      // Fallback to data URL will be handled if fileUrl still empty, but prefer error
-      throw ApiError.Internal("Failed to upload file. Try again.");
+      throw err;
     }
   }
 
@@ -105,8 +110,14 @@ export async function createMaterial(ctx: AuthenticatedContext, data: MaterialCr
     textContent: data.textContent || undefined,
     fileName: fileName || undefined,
     fileSize: fileSize || undefined,
+    fileSizeBytes: fileSizeBytesVal ?? 0,
     uploadedBy,
   } as any);
+
+  // ── Increment storage counter after successful save ──
+  if (fileSizeBytesVal && fileSizeBytesVal > 0) {
+    await incrementStorage(instituteId.toString(), fileSizeBytesVal);
+  }
 
   return toPublicMaterial(doc);
 }
@@ -117,6 +128,13 @@ export async function deleteMaterial(ctx: AuthenticatedContext, materialId: stri
     withInstituteScope(ctx, { _id: materialId } as any)
   ).exec();
   if (!doc) throw ApiError.NotFound("Study material not found.");
+
+  // ── Decrement storage counter ──
+  const fileSizeBytes = (doc as any).fileSizeBytes as number | undefined;
+  if (fileSizeBytes && fileSizeBytes > 0) {
+    await decrementStorage(ctx.institute._id.toString(), fileSizeBytes);
+  }
+
   logger.info("Material deleted", { instituteId: ctx.institute._id.toString(), materialId });
 }
 

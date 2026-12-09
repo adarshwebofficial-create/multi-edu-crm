@@ -50,6 +50,7 @@ export interface IInstitute extends Document {
    * through /subscribe by the dashboard gate.
    */
   subscriptionSelectedAt?: Date;
+  storageUsedBytes?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -224,6 +225,7 @@ const InstituteSchema = new Schema<IInstitute>(
       enum: ["monthly", "annual"],
     },
     subscriptionSelectedAt: { type: Date },
+    storageUsedBytes: { type: Number, default: 0, min: 0 },
   },
   {
     timestamps: INSTITUTE_SCHEMA_DEFAULTS.timestamps,
@@ -1200,6 +1202,7 @@ export interface IStudyMaterial extends Document {
   textContent?: string;
   fileName?: string;
   fileSize?: string;
+  fileSizeBytes?: number;
   uploadedBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -1263,6 +1266,11 @@ const StudyMaterialSchema = new Schema<IStudyMaterial>(
       type: String,
       trim: true,
       maxlength: [50, "File size is too long."],
+    },
+    fileSizeBytes: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     uploadedBy: {
       type: Schema.Types.ObjectId,

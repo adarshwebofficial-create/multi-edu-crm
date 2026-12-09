@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { StatCardSkeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { useApi } from "@/hooks/use-api";
+import { StorageWidget } from "@/components/dashboard/StorageWidget";
 import {
   PiArrowRight, PiCalendarBlank,
   PiCurrencyInr, PiTrendUp, PiUsers,
@@ -247,6 +248,9 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+
+          {/* Storage Usage Widget */}
+          <StorageWidget />
         </div>
       )}
     </div>
