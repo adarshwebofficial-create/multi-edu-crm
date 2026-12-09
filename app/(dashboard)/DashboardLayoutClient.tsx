@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "@/components/shared/Sidebar";
 import { Topbar } from "@/components/shared/Topbar";
 import { CommandPalette } from "@/components/shared/CommandPalette";
+import { MobileNavSheet } from "@/components/shared/MobileNavSheet";
 import { useAuth, requiresPlanSelection } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import {
@@ -12,6 +13,19 @@ import {
   PiCurrencyInr, PiDotsThree,
   PiSpinner,
 } from "react-icons/pi";
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsMobile(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+  return isMobile;
+}
 
 // Bottom nav shows only the 4 most-used items + a "More" trigger on mobile
 const MOBILE_NAV_LINKS = [
@@ -29,6 +43,7 @@ export default function DashboardLayoutClient({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const isMobile = useIsMobile();
   const pathname = usePathname();
   const router = useRouter();
   const { user, hydrated, loading } = useAuth();
@@ -73,8 +88,8 @@ export default function DashboardLayoutClient({
 
   return (
     <div className="min-h-screen pb-16 md:pb-0">
-      {/* Mobile sidebar overlay */}
-      {mobileOpen && (
+      {/* Mobile sidebar overlay — only shown on tablet when sidebar slides in */}
+      {mobileOpen && !isMobile && (
         <div
           className="fixed inset-0 z-30 bg-black/35 backdrop-blur-xs md:hidden"
           onClick={() => setMobileOpen(false)}
@@ -84,9 +99,10 @@ export default function DashboardLayoutClient({
       <Sidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed((v) => !v)}
-        mobileOpen={mobileOpen}
+        mobileOpen={mobileOpen && !isMobile}
         onMobileClose={() => setMobileOpen(false)}
       />
+      <MobileNavSheet open={mobileOpen && isMobile} onClose={() => setMobileOpen(false)} />
       <Topbar
         sidebarCollapsed={collapsed}
         onCommandPalette={() => setCmdOpen(true)}
