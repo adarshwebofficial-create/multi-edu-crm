@@ -141,7 +141,7 @@ export async function listFollowUps(
     FollowUpModel.find(scopedFilter)
       .populate("assignedTo", "name")
       .populate("createdBy", "name")
-      .sort({ scheduledAt: 1 })
+      .sort({ scheduledAt: overdue ? 1 : -1 })
       .skip(skip)
       .limit(effectiveLimit)
       .lean()

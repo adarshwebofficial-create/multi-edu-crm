@@ -306,7 +306,7 @@ function FeeCollectionReport({ data }: { data?: ReportData }) {
                     <td className="text-sm text-[var(--color-ink-secondary)]">{d.batchName}</td>
                     <td className="font-mono text-sm font-500 text-[var(--color-danger)]">₹{(d.amount ?? 0).toLocaleString("en-IN")}</td>
                     <td className="font-mono text-sm" style={{ color: (d.daysOverdue ?? 0) > 30 ? "var(--color-danger)" : "var(--color-gold-text)" }}>{d.daysOverdue}d</td>
-                    <td><span className={cn("badge", (d.daysOverdue ?? 0) > 45 ? "badge-danger" : (d.daysOverdue ?? 0) > 30 ? "badge-gold" : "badge-neutral")}>{(d.daysOverdue ?? 0) > 45 ? "Critical" : (d.daysOverdue ?? 0) > 30 ? "Urgent" : "Moderate"}</span></td>
+                    <td><span className={cn("badge", (d.daysOverdue ?? 0) > 45 ? "badge-danger" : (d.daysOverdue ?? 0) > 30 ? "badge-gold" : "badge-neutral")}>{(d.daysOverdue ?? 0) === 0 ? "Pending" : (d.daysOverdue ?? 0) > 45 ? "Critical" : (d.daysOverdue ?? 0) > 30 ? "Urgent" : "Moderate"}</span></td>
                   </tr>
                 ))
               : (

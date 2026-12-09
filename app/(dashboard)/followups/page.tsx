@@ -67,6 +67,17 @@ export default function FollowUpsPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [overdueCount, setOverdueCount] = useState(0);
+
+  const fetchOverdueCount = useCallback(async () => {
+    try {
+      const countRes = await fetch("/api/followups?overdue=true&limit=1");
+      const countData = await countRes.json();
+      setOverdueCount(countData.data?.pagination?.total ?? 0);
+    } catch {
+      // silently fail
+    }
+  }, []);
 
   const fetchFollowUps = useCallback(async () => {
     try {
@@ -96,7 +107,8 @@ export default function FollowUpsPage() {
 
   useEffect(() => {
     fetchFollowUps();
-  }, [fetchFollowUps]);
+    fetchOverdueCount();
+  }, [fetchFollowUps, fetchOverdueCount]);
 
   async function handleCreate() {
     if (!form.subject || !form.scheduledAt) return;
@@ -124,6 +136,7 @@ export default function FollowUpsPage() {
       setCreateError(null);
       setForm({ type: "call", subject: "", description: "", scheduledAt: "", leadId: "", studentId: "" });
       fetchFollowUps();
+      fetchOverdueCount();
     } catch {
       setCreateError("Network error. Please try again.");
     } finally {
@@ -139,7 +152,7 @@ export default function FollowUpsPage() {
         body: JSON.stringify({ status, outcome }),
       });
       const data = await res.json();
-      if (data.success) fetchFollowUps();
+      if (data.success) { fetchFollowUps(); fetchOverdueCount(); }
     } catch {
       // silently fail
     }
@@ -150,7 +163,7 @@ export default function FollowUpsPage() {
     try {
       const res = await fetch(`/api/followups/${id}`, { method: "DELETE" });
       const data = await res.json();
-      if (data.success) fetchFollowUps();
+      if (data.success) { fetchFollowUps(); fetchOverdueCount(); }
     } catch {
       // silently fail
     }
@@ -175,7 +188,6 @@ export default function FollowUpsPage() {
   });
 
   const pendingCount = list.filter((f) => f.status === "pending").length;
-  const overdueCount = list.filter((f) => f.status === "pending" && new Date(f.scheduledAt) < now).length;
 
   return (
     <div className="space-y-6 animate-fade-in">
