@@ -172,6 +172,7 @@ export function Sidebar({ collapsed = false, onToggle, mobileOpen = false, onMob
       <nav className="flex-1 overflow-y-auto py-2 px-2.5 space-y-0.5 pb-4 scrollbar-none">
         {navItems.map((item) => {
           const showSection = item.section && item.section !== prevSection;
+          // eslint-disable-next-line react-hooks/immutability
           if (item.section) prevSection = item.section;
           const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
           const isLocked =
