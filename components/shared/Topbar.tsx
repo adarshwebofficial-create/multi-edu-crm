@@ -7,7 +7,6 @@ import {
   PiBuildings, PiCheck, PiSignOut, PiList,
   PiInfo, PiWarning, PiXCircle, PiCheckCircle,
 } from "react-icons/pi";
-import { branches } from "@/lib/data/mock";
 import { useAuth } from "@/lib/auth";
 import { timeAgo, SEVERITY_STYLES } from "@/lib/notification-ui";
 
@@ -47,8 +46,6 @@ function SeverityIcon({ severity, size = 14 }: { severity: string; size?: number
 export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle }: TopbarProps) {
   const { user, logout } = useAuth();
   const router = useRouter();
-  const [selectedBranch, setSelectedBranch] = useState(branches[0]);
-  const [branchOpen, setBranchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notifState, setNotifState] = useState<NotifState>({ notifications: [], unreadCount: 0 });
@@ -209,7 +206,7 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
         {/* Notifications */}
         <div className="relative">
           <button
-            onClick={() => { setNotifOpen(!notifOpen); setBranchOpen(false); setUserMenuOpen(false); }}
+            onClick={() => { setNotifOpen(!notifOpen); setUserMenuOpen(false); }}
             className={cn(
               "relative w-9 h-9 flex items-center justify-center rounded-xl",
               "bg-white/70 hover:bg-white border border-black/[0.06]",
@@ -289,7 +286,7 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
         {/* User avatar + dropdown */}
         <div className="relative">
           <button
-            onClick={() => { setUserMenuOpen(!userMenuOpen); setBranchOpen(false); setNotifOpen(false); }}
+            onClick={() => { setUserMenuOpen(!userMenuOpen); setNotifOpen(false); }}
             className={cn(
               "flex items-center gap-2.5 h-9 pl-1.5 pr-3 rounded-xl",
               "bg-white/70 hover:bg-white border border-black/[0.06]",
@@ -341,10 +338,10 @@ export function Topbar({ sidebarCollapsed, onCommandPalette, onMobileMenuToggle 
       </div>
 
       {/* Click outside overlay */}
-      {(branchOpen || notifOpen || userMenuOpen) && (
+      {(notifOpen || userMenuOpen) && (
         <div
           className="fixed inset-0 z-40"
-          onClick={() => { setBranchOpen(false); setNotifOpen(false); setUserMenuOpen(false); }}
+          onClick={() => { setNotifOpen(false); setUserMenuOpen(false); }}
         />
       )}
     </header>

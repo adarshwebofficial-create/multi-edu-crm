@@ -130,7 +130,7 @@ export default function DashboardPage() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 p-4 bg-black/[0.025] rounded-[14px] border border-black/[0.04] mb-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-black/[0.025] rounded-[14px] border border-black/[0.04] mb-4">
                 <div>
                   <p className="text-[11px] font-heading font-600 uppercase tracking-wider text-[#86868B]">Total Revenue</p>
                   <p className="font-mono font-700 text-2xl text-[var(--color-success)] mt-1" style={{ fontVariantNumeric: 'tabular-nums' }}>

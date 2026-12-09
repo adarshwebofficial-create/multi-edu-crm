@@ -1,19 +1,36 @@
 "use client";
 import React from "react";
-import { leadFunnelData } from "@/lib/data/mock";
 
-export function LeadFunnelChart() {
-  const max = leadFunnelData[0].count;
+interface FunnelItem {
+  stage: string;
+  count: number;
+  color: string;
+}
+
+interface LeadFunnelChartProps {
+  data?: FunnelItem[];
+}
+
+export function LeadFunnelChart({ data }: LeadFunnelChartProps) {
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[180px] text-[var(--color-muted)] text-[13px]">
+        No lead data yet
+      </div>
+    );
+  }
+
+  const max = data[0].count;
 
   return (
     <div className="space-y-2">
-      {leadFunnelData.map((item, index) => {
-        const width = (item.count / max) * 100;
+      {data.map((item, index) => {
+        const width = max > 0 ? (item.count / max) * 100 : 0;
         const dropPct =
-          index > 0
+          index > 0 && data[index - 1].count > 0
             ? Math.round(
-                ((leadFunnelData[index - 1].count - item.count) /
-                  leadFunnelData[index - 1].count) *
+                ((data[index - 1].count - item.count) /
+                  data[index - 1].count) *
                   100
               )
             : null;

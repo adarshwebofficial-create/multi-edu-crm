@@ -11,17 +11,32 @@ import {
   Legend,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
-import { revenueChartData } from "@/lib/data/mock";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
-export function RevenueChart() {
-  const data = {
-    labels: revenueChartData.labels,
+interface RevenueChartProps {
+  data?: { month: string; revenue: number; collected?: number; pending?: number }[];
+}
+
+export function RevenueChart({ data }: RevenueChartProps) {
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[180px] text-[var(--color-muted)] text-[13px]">
+        No revenue data yet
+      </div>
+    );
+  }
+
+  const labels = data.map((d) => d.month);
+  const collected = data.map((d) => d.collected ?? d.revenue ?? 0);
+  const pending = data.map((d) => d.pending ?? 0);
+
+  const chartData = {
+    labels,
     datasets: [
       {
         label: "Collected",
-        data: revenueChartData.collected,
+        data: collected,
         borderColor: "#B6863C",
         backgroundColor: "rgba(182,134,60,0.06)",
         borderWidth: 2,
@@ -35,7 +50,7 @@ export function RevenueChart() {
       },
       {
         label: "Pending",
-        data: revenueChartData.pending,
+        data: pending,
         borderColor: "#B3432D",
         backgroundColor: "rgba(179,67,45,0.05)",
         borderWidth: 2,
@@ -113,7 +128,7 @@ export function RevenueChart() {
 
   return (
     <div style={{ height: "220px" }}>
-      <Line data={data} options={options} />
+      <Line data={chartData} options={options} />
     </div>
   );
 }

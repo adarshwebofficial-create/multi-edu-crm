@@ -2,14 +2,21 @@
 import React, { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { communicationTemplates } from "@/lib/data/mock";
 import { useAuth } from "@/lib/auth";
 import { hasPlanFeature } from "@/lib/plans";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
 import {
   PiWhatsappLogo, PiPaperPlaneTilt, PiPlus, PiGear,
-  PiArrowRight, PiFlowArrow, PiLockKey, PiCrown,
+  PiArrowRight, PiLockKey, PiCrown, PiChatCircle,
 } from "react-icons/pi";
+
+interface Template {
+  id: string;
+  name: string;
+  category: string;
+  body: string;
+  variables: string[];
+}
 
 const categoryColors: Record<string, string> = {
   fee_reminder: "badge-danger",
@@ -23,7 +30,8 @@ const TABS = ["Templates", "Broadcast", "Automation Rules"];
 
 export default function CommunicationPage() {
   const [activeTab, setActiveTab] = useState("Templates");
-  const [selectedTemplate, setSelectedTemplate] = useState(communicationTemplates[0]);
+  const [templates] = useState<Template[]>([]);
+  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
 
   const { user } = useAuth();
   const canUseWhatsApp = hasPlanFeature(
@@ -108,65 +116,83 @@ export default function CommunicationPage() {
       {activeTab === "Templates" && (
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
           <div className="col-span-1 sm:col-span-4 space-y-2">
-            {communicationTemplates.map((t) => (
-              <button key={t.id} onClick={() => setSelectedTemplate(t)}
-                className={cn(
-                  "w-full text-left p-3 rounded-[var(--radius-sm)] border transition-all duration-150",
-                  selectedTemplate.id === t.id
-                    ? "bg-[var(--color-gold-light)] border-[rgba(182,134,60,0.3)]"
-                    : "bg-[var(--color-surface)] border-[var(--color-hairline)] hover:border-[var(--color-hairline-strong)]"
-                )}>
-                <div className="flex items-center justify-between mb-1.5">
-                  <p className="font-heading font-600 text-sm text-[var(--color-ink)]">{t.name}</p>
-                  <PiWhatsappLogo size={14} className="text-[#25D366] flex-shrink-0" />
-                </div>
-                <span className={cn("badge", categoryColors[t.category])}>
-                  {t.category.replace("_", " ")}
-                </span>
-              </button>
-            ))}
+            {templates.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <PiChatCircle size={32} className="text-[var(--color-ink-muted)] mb-3 opacity-40" />
+                <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No templates yet</p>
+                <p className="text-xs text-[var(--color-ink-muted)] mt-1">Create your first WhatsApp template using the button above.</p>
+              </div>
+            ) : (
+              templates.map((t) => (
+                <button key={t.id} onClick={() => setSelectedTemplate(t)}
+                  className={cn(
+                    "w-full text-left p-3 rounded-[var(--radius-sm)] border transition-all duration-150",
+                    selectedTemplate?.id === t.id
+                      ? "bg-[var(--color-gold-light)] border-[rgba(182,134,60,0.3)]"
+                      : "bg-[var(--color-surface)] border-[var(--color-hairline)] hover:border-[var(--color-hairline-strong)]"
+                  )}>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <p className="font-heading font-600 text-sm text-[var(--color-ink)]">{t.name}</p>
+                    <PiWhatsappLogo size={14} className="text-[#25D366] flex-shrink-0" />
+                  </div>
+                  <span className={cn("badge", categoryColors[t.category])}>
+                    {t.category.replace("_", " ")}
+                  </span>
+                </button>
+              ))
+            )}
           </div>
 
           <div className="col-span-1 sm:col-span-8 bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] p-4 sm:p-5">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h3 className="font-heading font-700 text-base text-[var(--color-ink)]">{selectedTemplate.name}</h3>
-                <span className={cn("badge mt-1", categoryColors[selectedTemplate.category])}>
-                  {selectedTemplate.category.replace("_", " ")}
-                </span>
+            {selectedTemplate === null ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center h-full">
+                <PiChatCircle size={32} className="text-[var(--color-ink-muted)] mb-3 opacity-40" />
+                <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No templates yet</p>
+                <p className="text-xs text-[var(--color-ink-muted)] mt-1">Create your first WhatsApp template using the button above.</p>
               </div>
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" icon={<PiGear size={14} />}
-                  onClick={() => {
-                    if (!canUseWhatsApp) setUpgradeModal({ open: true, title: "WhatsApp Templates — Growth Feature", message: "Templates edit karne ke liye Growth plan (₹70/mo) upgrade karein.", recommendedPlan: "growth" });
-                  }}
-                >Edit</Button>
-                <Button variant="primary" size="sm" icon={canUseWhatsApp ? <PiPaperPlaneTilt size={14} /> : <PiLockKey size={14} />}
-                  onClick={() => {
-                    if (!canUseWhatsApp) setUpgradeModal({ open: true, title: "WhatsApp Templates — Growth Feature", message: "WhatsApp templates use karne ke liye Growth plan (₹70/mo) upgrade karein.", recommendedPlan: "growth" });
-                  }}
-                >Use Template</Button>
-              </div>
-            </div>
+            ) : (
+              <>
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <h3 className="font-heading font-700 text-base text-[var(--color-ink)]">{selectedTemplate.name}</h3>
+                    <span className={cn("badge mt-1", categoryColors[selectedTemplate.category])}>
+                      {selectedTemplate.category.replace("_", " ")}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" icon={<PiGear size={14} />}
+                      onClick={() => {
+                        if (!canUseWhatsApp) setUpgradeModal({ open: true, title: "WhatsApp Templates — Growth Feature", message: "Templates edit karne ke liye Growth plan (₹70/mo) upgrade karein.", recommendedPlan: "growth" });
+                      }}
+                    >Edit</Button>
+                    <Button variant="primary" size="sm" icon={canUseWhatsApp ? <PiPaperPlaneTilt size={14} /> : <PiLockKey size={14} />}
+                      onClick={() => {
+                        if (!canUseWhatsApp) setUpgradeModal({ open: true, title: "WhatsApp Templates — Growth Feature", message: "WhatsApp templates use karne ke liye Growth plan (₹70/mo) upgrade karein.", recommendedPlan: "growth" });
+                      }}
+                    >Use Template</Button>
+                  </div>
+                </div>
 
-            {/* Preview */}
-            <div className="bg-[#e5ddd5] rounded-[var(--radius-md)] p-4 mb-4">
-              <div className="bg-white rounded-[10px] rounded-tl-[3px] p-3 max-w-xs shadow-sm">
-                <p className="text-sm text-[#1a1a1a] leading-relaxed whitespace-pre-line font-body">
-                  {selectedTemplate.body}
-                </p>
-                <p className="text-[10px] text-[#8a8a8a] text-right mt-1">Preview</p>
-              </div>
-            </div>
+                {/* Preview */}
+                <div className="bg-[#e5ddd5] rounded-[var(--radius-md)] p-4 mb-4">
+                  <div className="bg-white rounded-[10px] rounded-tl-[3px] p-3 max-w-xs shadow-sm">
+                    <p className="text-sm text-[#1a1a1a] leading-relaxed whitespace-pre-line font-body">
+                      {selectedTemplate.body}
+                    </p>
+                    <p className="text-[10px] text-[#8a8a8a] text-right mt-1">Preview</p>
+                  </div>
+                </div>
 
-            <div>
-              <p className="text-[10px] font-heading font-600 uppercase tracking-wide text-[var(--color-ink-muted)] mb-2">Variables</p>
-              <div className="flex flex-wrap gap-1.5">
-                {selectedTemplate.variables.map((v) => (
-                  <span key={v} className="badge badge-info font-mono">{"{{" + v + "}}"}</span>
-                ))}
-              </div>
-            </div>
+                <div>
+                  <p className="text-[10px] font-heading font-600 uppercase tracking-wide text-[var(--color-ink-muted)] mb-2">Variables</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedTemplate.variables.map((v) => (
+                      <span key={v} className="badge badge-info font-mono">{"{{" + v + "}}"}</span>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

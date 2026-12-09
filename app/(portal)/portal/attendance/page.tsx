@@ -45,7 +45,7 @@ export default function PortalAttendancePage() {
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: "Overall %", value: `${percent}%`, color: getAttendanceColor(percent) },
           { label: "Present", value: `${present}`, color: "var(--color-success)" },

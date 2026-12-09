@@ -72,13 +72,10 @@ export default function FollowUpsPage() {
     try {
       setLoading(true);
       const params = new URLSearchParams();
+      if (search) params.set("search", search);
       if (activeTab === "pending") params.set("status", "pending");
       if (activeTab === "completed") params.set("status", "completed");
-      if (activeTab === "overdue") {
-        params.set("status", "pending");
-        params.set("upcoming", "false");
-      }
-      if (search) params.set("search", search);
+      if (activeTab === "overdue") params.set("status", "pending");
 
       const res = await fetch(`/api/followups?${params.toString()}`);
       const data = await res.json();

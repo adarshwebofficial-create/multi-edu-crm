@@ -2,9 +2,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { students } from "@/lib/data/mock";
-import { leads } from "@/lib/data/mock";
-import { batches } from "@/lib/data/mock";
+
 import {
   PiMagnifyingGlass, PiStudent, PiUsers, PiCalendarBlank,
   PiArrowRight, PiGauge, PiCurrencyInr, PiCheckSquare,
@@ -75,34 +73,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     return () => window.removeEventListener("keydown", handler);
   });
 
-  const studentItems: CommandItem[] = students.slice(0, 20).map((s) => ({
-    id: `student-${s.id}`,
-    type: "student",
-    label: s.name,
-    sub: `${s.rollNumber} · ${s.stream}`,
-    href: `/students/${s.id}`,
-    icon: <PiStudent size={15} />,
-  }));
-
-  const leadItems: CommandItem[] = leads.slice(0, 10).map((l) => ({
-    id: `lead-${l.id}`,
-    type: "lead",
-    label: l.name,
-    sub: `Lead · ${l.interestedStream}`,
-    href: `/leads`,
-    icon: <PiUsers size={15} />,
-  }));
-
-  const batchItems: CommandItem[] = batches.map((b) => ({
-    id: `batch-${b.id}`,
-    type: "batch",
-    label: b.name,
-    sub: `${b.enrolled}/${b.capacity} seats · ${b.stream}`,
-    href: `/batches/${b.id}`,
-    icon: <PiCalendarBlank size={15} />,
-  }));
-
-  const allItems = [...navCommands, ...studentItems, ...leadItems, ...batchItems];
+  // TODO: wire live search API for students/leads/batches
+  const allItems = [...navCommands];
 
   const filteredItems = query.trim()
     ? allItems.filter(

@@ -33,6 +33,7 @@ function getIcon(type: string) {
 export default function PortalMaterialsPage() {
   const [materials, setMaterials] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedVideo, setSelectedVideo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,13 +42,18 @@ export default function PortalMaterialsPage() {
         const res = await fetch("/api/portal/materials", { credentials: "include" });
         const json = await res.json();
         if (json.success) setMaterials(json.data || []);
-      } catch {}
-      finally { setLoading(false); }
+      } catch (e: any) {
+        console.error("Failed to load materials:", e);
+        setError(e?.message ?? "Failed to load materials. Please try again.");
+      } finally {
+        setLoading(false);
+      }
     }
     load();
   }, []);
 
   if (loading) return <div className="py-10 text-center text-sm text-zinc-500">Loading materials...</div>;
+  if (error) return <div className="py-10 text-center text-sm text-red-600">{error}</div>;
 
   return (
     <div className="space-y-5">

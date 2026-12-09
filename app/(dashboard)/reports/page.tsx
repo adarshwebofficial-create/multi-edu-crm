@@ -1,14 +1,10 @@
 "use client";
 import React, { useState, useEffect, useCallback } from "react";
-import { cn, getAvatarUrl } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { hasPlanFeature } from "@/lib/plans";
 import { PlanLockCard } from "@/components/billing/PlanLockCard";
-import {
-  revenueChartData, studentFees, feeDefaulters, students,
-  batches, faculty, leads, examResults, exams,
-} from "@/lib/data/mock";
 import {
   PiDownload, PiArrowRight, PiArrowLeft,
   PiCurrencyInr, PiUsers, PiCalendarBlank, PiExam,
@@ -43,18 +39,18 @@ const TAG_COLORS: Record<string, string> = {
 
 function RevenueReport({ data }: { data?: ReportData }) {
   const r = data as any;
-  const totalCollected = r?.total?.totalCollected || studentFees.reduce((s, f) => s + f.paidAmount, 0);
-  const totalDue = r?.total?.totalDue || studentFees.reduce((s, f) => s + f.pendingAmount, 0);
-  const totalBilled = r?.total?.totalBilled || studentFees.reduce((s, f) => s + f.totalAmount, 0);
-  const collectionPct = r?.recoveryRate || (totalBilled > 0 ? Math.round((totalCollected / totalBilled) * 100) : 0);
-  const monthlyData = r?.monthly?.length ? r.monthly : revenueChartData;
+  const totalCollected = r?.total?.totalCollected ?? 0;
+  const totalDue = r?.total?.totalDue ?? 0;
+  const totalBilled = r?.total?.totalBilled ?? 0;
+  const collectionPct = r?.recoveryRate ?? (totalBilled > 0 ? Math.round((totalCollected / totalBilled) * 100) : 0);
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         {[
           { label: "Total Collected", value: `₹${(totalCollected/100000).toFixed(2)}L`, color: "var(--color-success)" },
-          { label: "Total Due",       value: `₹${(totalDue/100000).toFixed(2)}L`,   color: "var(--color-danger)" },
-          { label: "Collection Rate", value: `${collectionPct}%`,                    color: "var(--color-gold-text)" },
+          { label: "Total Due",       value: `₹${(totalDue/100000).toFixed(2)}L`,       color: "var(--color-danger)" },
+          { label: "Collection Rate", value: `${collectionPct}%`,                        color: "var(--color-gold-text)" },
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-[var(--color-canvas)] border border-[var(--color-hairline)] rounded-[var(--radius-sm)] p-4">
             <p className="text-[10px] font-heading font-600 uppercase tracking-wide text-[var(--color-ink-muted)]">{label}</p>
@@ -66,14 +62,17 @@ function RevenueReport({ data }: { data?: ReportData }) {
         <table>
           <thead><tr><th>Month</th><th>Collected</th><th>Pending</th><th>Total</th><th>Rate</th></tr></thead>
           <tbody>
-            {revenueChartData.labels.map((month, i) => {
-              const col = revenueChartData.collected[i];
-              const pen = revenueChartData.pending[i];
+            {(r?.monthly ?? []).length === 0 && (
+              <tr><td colSpan={5} className="text-center py-6 text-sm text-[var(--color-ink-muted)]">No monthly data available yet.</td></tr>
+            )}
+            {(r?.monthly ?? []).map((m: any) => {
+              const col = m.collected ?? 0;
+              const pen = m.pending ?? 0;
               const tot = col + pen;
               const rate = tot > 0 ? Math.round((col / tot) * 100) : 0;
               return (
-                <tr key={month}>
-                  <td className="font-heading font-600 text-sm">{month} 2024</td>
+                <tr key={m.month}>
+                  <td className="font-heading font-600 text-sm">{m.month}</td>
                   <td className="font-mono text-sm text-[var(--color-success)]">₹{(col/1000).toFixed(0)}K</td>
                   <td className="font-mono text-sm text-[var(--color-danger)]">₹{(pen/1000).toFixed(0)}K</td>
                   <td className="font-mono text-sm">₹{(tot/1000).toFixed(0)}K</td>
@@ -97,28 +96,23 @@ function RevenueReport({ data }: { data?: ReportData }) {
 
 function LeadROIReport({ data }: { data?: ReportData }) {
   const r = data as any;
-  const bySource: Array<{ source: string; count: number }> = r?.bySource || [];
-  const monthlyData: Array<{ month: string; count: number }> = r?.monthly || [];
+  const bySource: Array<{ source: string; count: number }> = r?.bySource ?? [];
 
-  // Fallback to mock data if no API data
-  const sourceMap: Record<string, { total: number; enrolled: number }> = {};
-  if (bySource.length > 0) {
-    bySource.forEach((s: any) => {
-      sourceMap[s.source] = { total: s.count, enrolled: 0 };
-    });
-    // Enrolled counts from status distribution
-    (r?.byStatus || []).forEach((s: any) => {
-      if (s.status === "enrolled") {
-        // Distribute enrolled across sources proportionally
-      }
-    });
-  } else {
-    leads.forEach((l) => {
-      if (!sourceMap[l.source]) sourceMap[l.source] = { total: 0, enrolled: 0 };
-      sourceMap[l.source].total++;
-      if (l.status === "enrolled") sourceMap[l.source].enrolled++;
-    });
+  if (bySource.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <PiUsers size={32} className="text-[var(--color-ink-muted)] mb-3" />
+        <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+        <p className="text-xs text-[var(--color-ink-muted)] mt-1">Lead source breakdown will appear once leads are added.</p>
+      </div>
+    );
   }
+
+  const sourceMap: Record<string, { total: number; enrolled: number }> = {};
+  bySource.forEach((s: any) => {
+    sourceMap[s.source] = { total: s.count, enrolled: 0 };
+  });
+
   const labels: Record<string, string> = {
     walk_in: "Walk-in", whatsapp: "WhatsApp", meta_ads: "Meta Ads",
     google_ads: "Google Ads", referral: "Referral", website: "Website", other: "Other",
@@ -128,13 +122,13 @@ function LeadROIReport({ data }: { data?: ReportData }) {
       <table>
         <thead><tr><th>Source</th><th>Total Leads</th><th>Enrolled</th><th>Conversion</th><th>Performance</th></tr></thead>
         <tbody>
-          {Object.entries(sourceMap).map(([src, data]) => {
-            const rate = data.total > 0 ? Math.round((data.enrolled / data.total) * 100) : 0;
+          {Object.entries(sourceMap).map(([src, d]) => {
+            const rate = d.total > 0 ? Math.round((d.enrolled / d.total) * 100) : 0;
             return (
               <tr key={src}>
                 <td className="font-heading font-600 text-sm">{labels[src] ?? src}</td>
-                <td className="font-mono text-sm">{data.total}</td>
-                <td className="font-mono text-sm text-[var(--color-success)]">{data.enrolled}</td>
+                <td className="font-mono text-sm">{d.total}</td>
+                <td className="font-mono text-sm text-[var(--color-success)]">{d.enrolled}</td>
                 <td>
                   <div className="flex items-center gap-2">
                     <div className="w-16 h-1.5 bg-[var(--color-canvas)] rounded-full overflow-hidden border border-[var(--color-hairline)]">
@@ -155,22 +149,24 @@ function LeadROIReport({ data }: { data?: ReportData }) {
 
 function BatchProfitReport({ data }: { data?: ReportData }) {
   const r = data as any;
-  const apiBatches = r?.batches || [];
+  const apiBatches = r?.batches ?? [];
   const hasApiData = apiBatches.length > 0;
 
-  const batchRows = hasApiData ? apiBatches.map((b: any) => ({
+  if (!hasApiData) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <PiCalendarBlank size={32} className="text-[var(--color-ink-muted)] mb-3" />
+        <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+        <p className="text-xs text-[var(--color-ink-muted)] mt-1">Batch profitability will appear once fee data is recorded.</p>
+      </div>
+    );
+  }
+
+  const batchRows = apiBatches.map((b: any) => ({
     id: b.id, name: b.name, stream: b.course || "",
     enrolled: b.enrolled, capacity: b.capacity, utilization: b.occupancy,
     collected: b.totalCollected, pending: b.totalBilled - b.totalCollected,
-  })) : batches.map((b) => {
-    const batchFees = studentFees.filter((sf) => students.find((s) => s.id === sf.studentId)?.batchId === b.id);
-    return {
-      id: b.id, name: b.name, stream: b.stream || "",
-      enrolled: b.enrolled, capacity: b.capacity, utilization: Math.round((b.enrolled / b.capacity) * 100),
-      collected: batchFees.reduce((s, f) => s + f.paidAmount, 0),
-      pending: batchFees.reduce((s, f) => s + f.pendingAmount, 0),
-    };
-  });
+  }));
 
   return (
     <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
@@ -202,41 +198,21 @@ function BatchProfitReport({ data }: { data?: ReportData }) {
   );
 }
 
-function ExamPerfReport({ data }: { data?: ReportData }) {
+function ExamPerfReport({ data: _ }: { data?: ReportData }) {
   return (
-    <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
-      <table>
-        <thead><tr><th>Exam</th><th>Batch</th><th>Date</th><th>Max</th><th>Avg Score</th><th>Topper</th></tr></thead>
-        <tbody>
-          {exams.map((e) => {
-            const results = examResults.filter((r) => r.examId === e.id);
-            const avg = results.length > 0 ? Math.round(results.reduce((s, r) => s + r.marksObtained, 0) / results.length) : 0;
-            const top = results.length > 0 ? Math.max(...results.map((r) => r.marksObtained)) : 0;
-            const batch = batches.find((b) => b.id === e.batchId);
-            const avgPct = e.maxMarks > 0 ? Math.round((avg / e.maxMarks) * 100) : 0;
-            return (
-              <tr key={e.id}>
-                <td className="font-body font-500 text-sm">{e.name}</td>
-                <td className="text-sm text-[var(--color-ink-secondary)]">{batch?.name ?? "—"}</td>
-                <td className="font-mono text-xs text-[var(--color-ink-muted)]">{new Date(e.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</td>
-                <td className="font-mono text-sm">{e.maxMarks}</td>
-                <td><span className="font-mono text-sm font-500" style={{ color: avgPct >= 70 ? "var(--color-success)" : avgPct >= 50 ? "var(--color-gold-text)" : "var(--color-danger)" }}>{avg} ({avgPct}%)</span></td>
-                <td className="font-mono text-sm font-500 text-[var(--color-gold-text)]">{top || "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <PiExam size={32} className="text-[var(--color-ink-muted)] mb-3" />
+      <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+      <p className="text-xs text-[var(--color-ink-muted)] mt-1">Exam performance trends will appear once test results are recorded.</p>
     </div>
   );
 }
 
 function AttendanceReport({ data }: { data?: ReportData }) {
   const r = data as any;
-  const apiDaily: Array<{ date: string; present: number; absent: number; late: number; total: number; percentage: number }> = r?.daily || [];
+  const apiDaily: Array<{ date: string; present: number; absent: number; late: number; total: number; percentage: number }> = r?.daily ?? [];
   const hasApiData = apiDaily.length > 0;
 
-  // If API data available, show daily attendance; otherwise fallback to batch-based mock
   if (hasApiData) {
     return (
       <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
@@ -260,117 +236,52 @@ function AttendanceReport({ data }: { data?: ReportData }) {
   }
 
   return (
-    <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
-      <table>
-        <thead><tr><th>Batch</th><th>Students</th><th>Avg Attendance</th><th>Below 75%</th><th>Status</th></tr></thead>
-        <tbody>
-          {batches.map((b) => {
-            const bs = students.filter((s) => s.batchId === b.id);
-            const avg = bs.length > 0 ? Math.round(bs.reduce((s, st) => s + st.attendancePercent, 0) / bs.length) : 0;
-            const below75 = bs.filter((s) => s.attendancePercent < 75).length;
-            return (
-              <tr key={b.id}>
-                <td className="font-body font-500 text-sm">{b.name}</td>
-                <td className="font-mono text-sm">{bs.length}</td>
-                <td>
-                  <div className="flex items-center gap-2">
-                    <div className="w-20 h-1.5 bg-[var(--color-canvas)] rounded-full overflow-hidden border border-[var(--color-hairline)]">
-                      <div className="h-full rounded-full" style={{ width: `${avg}%`, backgroundColor: avg >= 85 ? "var(--color-success)" : avg >= 75 ? "var(--color-gold)" : "var(--color-danger)" }} />
-                    </div>
-                    <span className="font-mono text-sm font-500" style={{ color: avg >= 85 ? "var(--color-success)" : avg >= 75 ? "var(--color-gold-text)" : "var(--color-danger)" }}>{avg}%</span>
-                  </div>
-                </td>
-                <td className="font-mono text-sm" style={{ color: below75 > 0 ? "var(--color-danger)" : "var(--color-success)" }}>{below75}</td>
-                <td><span className={cn("badge", avg >= 85 ? "badge-success" : avg >= 75 ? "badge-gold" : "badge-danger")}>{avg >= 85 ? "Good" : avg >= 75 ? "Watch" : "Critical"}</span></td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <PiCheckSquare size={32} className="text-[var(--color-ink-muted)] mb-3" />
+      <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+      <p className="text-xs text-[var(--color-ink-muted)] mt-1">Attendance data will appear once daily sessions are recorded.</p>
     </div>
   );
 }
 
-function FacultyLoadReport({ data }: { data?: ReportData }) {
+function FacultyLoadReport({ data: _ }: { data?: ReportData }) {
   return (
-    <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
-      <table>
-        <thead><tr><th>Faculty</th><th>Subjects</th><th>Batches</th><th>Hours / Week</th><th>Load</th></tr></thead>
-        <tbody>
-          {faculty.map((f) => {
-            const load = f.weeklyHours >= 20 ? "High" : f.weeklyHours >= 15 ? "Medium" : "Low";
-            return (
-              <tr key={f.id}>
-                <td>
-                  <div className="flex items-center gap-2">
-                    <img src={getAvatarUrl(f.name)} alt={f.name} className="w-7 h-7 rounded-full flex-shrink-0 object-cover bg-[var(--color-canvas)]" />
-                    <div><p className="font-body font-500 text-sm">{f.name}</p><p className="font-mono text-[10px] text-[var(--color-ink-muted)]">{f.email}</p></div>
-                  </div>
-                </td>
-                <td><div className="flex flex-wrap gap-1">{f.subjects.map((s) => <span key={s} className="badge badge-info">{s}</span>)}</div></td>
-                <td className="font-mono text-sm">{f.batchIds.length}</td>
-                <td className="font-mono text-sm font-500 text-[var(--color-ink)]">{f.weeklyHours}h</td>
-                <td><span className={cn("badge", load === "High" ? "badge-danger" : load === "Medium" ? "badge-gold" : "badge-success")}>{load}</span></td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <PiChalkboardTeacher size={32} className="text-[var(--color-ink-muted)] mb-3" />
+      <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+      <p className="text-xs text-[var(--color-ink-muted)] mt-1">Faculty load data will appear once batch assignments are configured.</p>
     </div>
   );
 }
 
-function DropoutReport({ data }: { data?: ReportData }) {
-  const atRisk = [...students].filter((s) => s.dropoutRisk !== "none").sort((a, b) => b.dropoutScore - a.dropoutScore);
+function DropoutReport({ data: _ }: { data?: ReportData }) {
   return (
-    <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] overflow-hidden">
-      <table>
-        <thead><tr><th>Student</th><th>Risk Score</th><th>Attendance</th><th>Last Score</th><th>Fee Status</th><th>Risk Level</th></tr></thead>
-        <tbody>
-          {atRisk.map((s) => {
-            const batch = batches.find((b) => b.id === s.batchId);
-            return (
-              <tr key={s.id}>
-                <td><p className="font-body font-500 text-sm">{s.name}</p><p className="font-mono text-[10px] text-[var(--color-ink-muted)]">{batch?.name ?? "—"}</p></td>
-                <td>
-                  <div className="flex items-center gap-2">
-                    <div className="w-16 h-1.5 bg-[var(--color-canvas)] rounded-full overflow-hidden border border-[var(--color-hairline)]">
-                      <div className="h-full rounded-full" style={{ width: `${s.dropoutScore}%`, backgroundColor: s.dropoutRisk === "high" ? "var(--color-danger)" : "var(--color-gold)" }} />
-                    </div>
-                    <span className="font-mono text-xs font-500">{s.dropoutScore}/100</span>
-                  </div>
-                </td>
-                <td className="font-mono text-sm" style={{ color: s.attendancePercent < 75 ? "var(--color-danger)" : "var(--color-success)" }}>{s.attendancePercent}%</td>
-                <td className="font-mono text-sm">{s.lastTestScore}/100</td>
-                <td><span className={cn("badge", s.feeStatus === "overdue" ? "badge-danger" : s.feeStatus === "paid" ? "badge-success" : "badge-gold")}>{s.feeStatus}</span></td>
-                <td><span className={cn("badge", s.dropoutRisk === "high" ? "badge-danger" : "badge-gold")}>{s.dropoutRisk === "high" ? "High Risk" : "At Risk"}</span></td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <PiPulse size={32} className="text-[var(--color-ink-muted)] mb-3" />
+      <p className="font-heading font-600 text-sm text-[var(--color-ink)]">No data available</p>
+      <p className="text-xs text-[var(--color-ink-muted)] mt-1">Dropout risk scores will appear once student activity data accumulates.</p>
     </div>
   );
 }
 
 function FeeCollectionReport({ data }: { data?: ReportData }) {
   const r = data as any;
-  const statusBreakdown: Array<{ status: string; count: number; totalDue: number }> = r?.statusBreakdown || [];
+  const statusBreakdown: Array<{ status: string; count: number; totalDue: number }> = r?.statusBreakdown ?? [];
   const hasApiData = statusBreakdown.length > 0;
 
   const totalOverdue = hasApiData
     ? statusBreakdown.filter((s: any) => ["overdue", "partial"].includes(s.status)).reduce((sum: number, s: any) => sum + s.totalDue, 0)
-    : feeDefaulters.reduce((s, d) => s + d.amount, 0);
+    : 0;
   const defaulterCount = hasApiData
     ? statusBreakdown.filter((s: any) => s.status === "overdue").reduce((sum: number, s: any) => sum + s.count, 0)
-    : feeDefaulters.length;
+    : 0;
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         {[
-          { label: "Defaulters",      value: `${defaulterCount} students`, color: "var(--color-danger)" },
-          { label: "Total Overdue",   value: `₹${(totalOverdue/100000).toFixed(2)}L`, color: "var(--color-danger)" },
+          { label: "Defaulters",    value: `${defaulterCount} students`,                       color: "var(--color-danger)" },
+          { label: "Total Overdue", value: `₹${(totalOverdue/100000).toFixed(2)}L`,             color: "var(--color-danger)" },
           ...(hasApiData ? statusBreakdown.map((s: any) => ({
             label: s.status.charAt(0).toUpperCase() + s.status.slice(1),
             value: `${s.count} accounts`,
@@ -387,15 +298,20 @@ function FeeCollectionReport({ data }: { data?: ReportData }) {
         <table>
           <thead><tr><th>Student</th><th>Batch</th><th>Amount Overdue</th><th>Days Overdue</th><th>Urgency</th></tr></thead>
           <tbody>
-            {feeDefaulters.map((d) => (
-              <tr key={d.studentId}>
-                <td><p className="font-body font-500 text-sm">{d.name}</p><p className="font-mono text-[10px] text-[var(--color-ink-muted)]">{d.phone}</p></td>
-                <td className="text-sm text-[var(--color-ink-secondary)]">{d.batchName}</td>
-                <td className="font-mono text-sm font-500 text-[var(--color-danger)]">₹{d.amount.toLocaleString("en-IN")}</td>
-                <td className="font-mono text-sm" style={{ color: d.daysOverdue > 30 ? "var(--color-danger)" : "var(--color-gold-text)" }}>{d.daysOverdue}d</td>
-                <td><span className={cn("badge", d.daysOverdue > 45 ? "badge-danger" : d.daysOverdue > 30 ? "badge-gold" : "badge-neutral")}>{d.daysOverdue > 45 ? "Critical" : d.daysOverdue > 30 ? "Urgent" : "Moderate"}</span></td>
-              </tr>
-            ))}
+            {hasApiData
+              ? (r?.defaulters ?? []).map((d: any) => (
+                  <tr key={d.studentId ?? d.id}>
+                    <td><p className="font-body font-500 text-sm">{d.name}</p><p className="font-mono text-[10px] text-[var(--color-ink-muted)]">{d.phone}</p></td>
+                    <td className="text-sm text-[var(--color-ink-secondary)]">{d.batchName}</td>
+                    <td className="font-mono text-sm font-500 text-[var(--color-danger)]">₹{(d.amount ?? 0).toLocaleString("en-IN")}</td>
+                    <td className="font-mono text-sm" style={{ color: (d.daysOverdue ?? 0) > 30 ? "var(--color-danger)" : "var(--color-gold-text)" }}>{d.daysOverdue}d</td>
+                    <td><span className={cn("badge", (d.daysOverdue ?? 0) > 45 ? "badge-danger" : (d.daysOverdue ?? 0) > 30 ? "badge-gold" : "badge-neutral")}>{(d.daysOverdue ?? 0) > 45 ? "Critical" : (d.daysOverdue ?? 0) > 30 ? "Urgent" : "Moderate"}</span></td>
+                  </tr>
+                ))
+              : null}
+            {!hasApiData && (
+              <tr><td colSpan={5} className="text-center py-6 text-sm text-[var(--color-ink-muted)]">No defaulter records yet.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
