@@ -15,7 +15,7 @@ import {
 } from "react-icons/pi";
 import { BrandLogo } from "./BrandLogo";
 
-interface NavItem {
+export interface NavItem {
   label: string;
   href: string;
   icon: React.ReactNode;
@@ -25,7 +25,7 @@ interface NavItem {
   lockDescription?: string;
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
+export const ALL_NAV_ITEMS: NavItem[] = [
   { label: "Dashboard",         href: "/dashboard",     icon: <PiGauge size={18} /> },
   { label: "Follow-ups",        href: "/followups",     icon: <PiClockCountdown size={18} />,  section: "Admissions" },
   { label: "Leads",             href: "/leads",         icon: <PiUsers size={18} /> },

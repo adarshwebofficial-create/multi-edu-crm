@@ -1,0 +1,22 @@
+{
+  "id": "FEAT-001",
+  "type": "refactor",
+  "description": "Export ALL_NAV_ITEMS and NavItem from Sidebar.tsx so the new MobileNavSheet can reuse them without duplicating the array or type. Currently both are unexported module-level declarations.",
+  "status": "completed",
+  "steps": [
+    "In components/shared/Sidebar.tsx, change `interface NavItem` to `export interface NavItem` on the line that declares the interface.",
+    "In components/shared/Sidebar.tsx, change `const ALL_NAV_ITEMS: NavItem[]` to `export const ALL_NAV_ITEMS: NavItem[]` on the line that declares the array.",
+    "Verify no other imports need to change — NavItem and ALL_NAV_ITEMS are only referenced inside Sidebar.tsx currently."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes without TypeScript errors.",
+    "Sidebar.tsx still renders identically — no visual or behavioral change to the sidebar.",
+    "NavItem type and ALL_NAV_ITEMS can be imported in a new file via `import { NavItem, ALL_NAV_ITEMS } from '@/components/shared/Sidebar'`."
+  ],
+  "verification": [
+    "Run `npm run build` from the workspace root — must succeed with zero errors.",
+    "Run `npm run lint` — must pass."
+  ],
+  "blocked_reason": null,
+  "findings": "Build passes with zero TypeScript errors. Lint has 538 pre-existing errors (none in Sidebar.tsx that are related to this change — the two Sidebar.tsx issues, an <img> warning and a prevSection reassignment error, existed before this FEAT). The two export keywords were added cleanly."
+}
