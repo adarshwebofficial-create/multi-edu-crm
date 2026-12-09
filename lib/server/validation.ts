@@ -460,6 +460,7 @@ export const followupListQuerySchema = z.object({
   studentId: z.string().regex(objectIdPattern).optional().or(z.literal("")),
   assignedTo: z.string().regex(objectIdPattern).optional().or(z.literal("")),
   upcoming: z.coerce.boolean().optional(),
+  overdue: z.coerce.boolean().optional(),
 });
 export type FollowUpListQuery = z.infer<typeof followupListQuerySchema>;
 

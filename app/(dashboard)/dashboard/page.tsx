@@ -1,18 +1,20 @@
 "use client";
 import React from "react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 import { KpiCard } from "@/components/shared/KpiCard";
 import { Button } from "@/components/ui/button";
 import { StatCardSkeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { useApi } from "@/hooks/use-api";
 import { StorageWidget } from "@/components/dashboard/StorageWidget";
+import { RevenueChart } from "@/components/charts/RevenueChart";
+import { LeadFunnelChart } from "@/components/charts/LeadFunnelChart";
 import {
   PiArrowRight, PiCalendarBlank,
-  PiCurrencyInr, PiTrendUp, PiUsers,
-  PiCheckCircle, PiWarning, PiStudentFill,
+  PiCurrencyInr, PiUsers,
 } from "react-icons/pi";
+
+const FUNNEL_COLORS = ["#007AFF", "#34C759", "#FF9500", "#AF52DE", "#FF3B30", "#5AC8FA"];
 
 interface DashboardStats {
   totalStudents: number;
@@ -38,6 +40,8 @@ interface DashboardStats {
     batchName: string;
     totalMarks: number;
   }>;
+  revenueChart: Array<{ month: string; revenue: number; collected: number; pending: number }>;
+  leadFunnel: Array<{ stage: string; count: number }>;
 }
 
 export default function DashboardPage() {
@@ -152,6 +156,14 @@ export default function DashboardPage() {
                 </div>
               </div>
 
+              {/* Revenue Chart */}
+              {(stats?.revenueChart?.length ?? 0) > 0 ? (
+                <div className="mb-4">
+                  <p className="text-[11px] font-heading font-600 uppercase tracking-wider text-[#86868B] mb-2">Monthly Revenue (last 6 months)</p>
+                  <RevenueChart data={stats!.revenueChart} />
+                </div>
+              ) : null}
+
               {/* Progress bar */}
               <div>
                 <div className="flex justify-between text-xs mb-1.5 font-heading font-500">
@@ -185,20 +197,30 @@ export default function DashboardPage() {
                   </Link>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center py-2 border-b border-[var(--color-hairline)] text-xs">
-                    <span className="text-[var(--color-ink-secondary)]">Total Enquiries</span>
-                    <span className="font-mono font-600 text-[var(--color-ink)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{stats?.leadsStats?.totalLeads ?? 0}</span>
+                {(stats?.leadFunnel?.length ?? 0) > 0 ? (
+                  <LeadFunnelChart
+                    data={stats!.leadFunnel.map((item, i) => ({
+                      stage: item.stage,
+                      count: item.count,
+                      color: FUNNEL_COLORS[i % FUNNEL_COLORS.length],
+                    }))}
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center py-2 border-b border-[var(--color-hairline)] text-xs">
+                      <span className="text-[var(--color-ink-secondary)]">Total Enquiries</span>
+                      <span className="font-mono font-600 text-[var(--color-ink)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{stats?.leadsStats?.totalLeads ?? 0}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-2 border-b border-[var(--color-hairline)] text-xs">
+                      <span className="text-[var(--color-ink-secondary)]">Enrolled as Students</span>
+                      <span className="font-mono font-600 text-[var(--color-success)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{stats?.activeStudents ?? 0}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-2 text-xs">
+                      <span className="text-[var(--color-ink-secondary)]">Conversion Rate</span>
+                      <span className="font-mono font-600 text-[#007AFF]" style={{ fontVariantNumeric: 'tabular-nums' }}>{stats?.leadsStats?.conversionRate ?? 0}%</span>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center py-2 border-b border-[var(--color-hairline)] text-xs">
-                    <span className="text-[var(--color-ink-secondary)]">Enrolled as Students</span>
-                    <span className="font-mono font-600 text-[var(--color-success)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{stats?.activeStudents ?? 0}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2 text-xs">
-                    <span className="text-[var(--color-ink-secondary)]">Conversion Rate</span>
-                    <span className="font-mono font-600 text-[#007AFF]" style={{ fontVariantNumeric: 'tabular-nums' }}>{stats?.leadsStats?.conversionRate ?? 0}%</span>
-                  </div>
-                </div>
+                )}
               </div>
 
               <Link href="/leads" className="mt-4">

@@ -75,7 +75,7 @@ export default function FollowUpsPage() {
       if (search) params.set("search", search);
       if (activeTab === "pending") params.set("status", "pending");
       if (activeTab === "completed") params.set("status", "completed");
-      if (activeTab === "overdue") params.set("status", "pending");
+      if (activeTab === "overdue") params.set("overdue", "true");
 
       const res = await fetch(`/api/followups?${params.toString()}`);
       const data = await res.json();
@@ -160,7 +160,12 @@ export default function FollowUpsPage() {
   const now = new Date();
   const filteredFollowUps = list.filter((f) => {
     if (activeTab === "overdue") {
-      return f.status === "pending" && new Date(f.scheduledAt) < now;
+      // Server already returned only overdue items; just apply search if present
+      if (search) {
+        const q = search.toLowerCase();
+        return f.subject.toLowerCase().includes(q) || (f.description || "").toLowerCase().includes(q);
+      }
+      return true;
     }
     if (search) {
       const q = search.toLowerCase();

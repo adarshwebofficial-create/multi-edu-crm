@@ -267,12 +267,13 @@ function DropoutReport({ data: _ }: { data?: ReportData }) {
 function FeeCollectionReport({ data }: { data?: ReportData }) {
   const r = data as any;
   const statusBreakdown: Array<{ status: string; count: number; totalDue: number }> = r?.statusBreakdown ?? [];
-  const hasApiData = statusBreakdown.length > 0;
+  const defaulters: Array<any> = r?.defaulters ?? [];
+  const hasStatusData = statusBreakdown.length > 0;
 
-  const totalOverdue = hasApiData
+  const totalOverdue = hasStatusData
     ? statusBreakdown.filter((s: any) => ["overdue", "partial"].includes(s.status)).reduce((sum: number, s: any) => sum + s.totalDue, 0)
     : 0;
-  const defaulterCount = hasApiData
+  const defaulterCount = hasStatusData
     ? statusBreakdown.filter((s: any) => s.status === "overdue").reduce((sum: number, s: any) => sum + s.count, 0)
     : 0;
 
@@ -282,7 +283,7 @@ function FeeCollectionReport({ data }: { data?: ReportData }) {
         {[
           { label: "Defaulters",    value: `${defaulterCount} students`,                       color: "var(--color-danger)" },
           { label: "Total Overdue", value: `₹${(totalOverdue/100000).toFixed(2)}L`,             color: "var(--color-danger)" },
-          ...(hasApiData ? statusBreakdown.map((s: any) => ({
+          ...(hasStatusData ? statusBreakdown.map((s: any) => ({
             label: s.status.charAt(0).toUpperCase() + s.status.slice(1),
             value: `${s.count} accounts`,
             color: s.status === "paid" ? "var(--color-success)" : s.status === "overdue" ? "var(--color-danger)" : "var(--color-gold-text)",
@@ -298,20 +299,19 @@ function FeeCollectionReport({ data }: { data?: ReportData }) {
         <table>
           <thead><tr><th>Student</th><th>Batch</th><th>Amount Overdue</th><th>Days Overdue</th><th>Urgency</th></tr></thead>
           <tbody>
-            {hasApiData
-              ? (r?.defaulters ?? []).map((d: any) => (
-                  <tr key={d.studentId ?? d.id}>
-                    <td><p className="font-body font-500 text-sm">{d.name}</p><p className="font-mono text-[10px] text-[var(--color-ink-muted)]">{d.phone}</p></td>
+            {defaulters.length > 0
+              ? defaulters.map((d: any, idx: number) => (
+                  <tr key={d.studentName + idx}>
+                    <td><p className="font-body font-500 text-sm">{d.studentName}</p><p className="font-mono text-[10px] text-[var(--color-ink-muted)]">{d.phone}</p></td>
                     <td className="text-sm text-[var(--color-ink-secondary)]">{d.batchName}</td>
                     <td className="font-mono text-sm font-500 text-[var(--color-danger)]">₹{(d.amount ?? 0).toLocaleString("en-IN")}</td>
                     <td className="font-mono text-sm" style={{ color: (d.daysOverdue ?? 0) > 30 ? "var(--color-danger)" : "var(--color-gold-text)" }}>{d.daysOverdue}d</td>
                     <td><span className={cn("badge", (d.daysOverdue ?? 0) > 45 ? "badge-danger" : (d.daysOverdue ?? 0) > 30 ? "badge-gold" : "badge-neutral")}>{(d.daysOverdue ?? 0) > 45 ? "Critical" : (d.daysOverdue ?? 0) > 30 ? "Urgent" : "Moderate"}</span></td>
                   </tr>
                 ))
-              : null}
-            {!hasApiData && (
-              <tr><td colSpan={5} className="text-center py-6 text-sm text-[var(--color-ink-muted)]">No defaulter records yet.</td></tr>
-            )}
+              : (
+                <tr><td colSpan={5} className="text-center py-6 text-sm text-[var(--color-ink-muted)]">No defaulter records yet.</td></tr>
+              )}
           </tbody>
         </table>
       </div>

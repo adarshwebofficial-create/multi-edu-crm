@@ -116,7 +116,7 @@ export async function listFollowUps(
 ) {
   await ensureMongoConnected();
 
-  const { page, limit, status, type, leadId, studentId, assignedTo, upcoming } = query;
+  const { page, limit, status, type, leadId, studentId, assignedTo, upcoming, overdue } = query;
   const filter: Record<string, unknown> = {};
 
   if (status) filter.status = status;
@@ -128,17 +128,22 @@ export async function listFollowUps(
     filter.scheduledAt = { $gte: new Date() };
     filter.status = "pending";
   }
+  if (overdue) {
+    filter.status = "pending";
+    filter.scheduledAt = { $lt: new Date() };
+  }
 
   const scopedFilter = withInstituteScope(ctx, filter);
-  const skip = (page - 1) * limit;
+  const effectiveLimit = overdue ? Math.max(limit, 100) : limit;
+  const skip = (page - 1) * effectiveLimit;
 
   const [docs, total] = await Promise.all([
     FollowUpModel.find(scopedFilter)
       .populate("assignedTo", "name")
       .populate("createdBy", "name")
-      .sort({ scheduledAt: -1 })
+      .sort({ scheduledAt: 1 })
       .skip(skip)
-      .limit(limit)
+      .limit(effectiveLimit)
       .lean()
       .exec(),
     FollowUpModel.countDocuments(scopedFilter).exec(),
@@ -148,10 +153,10 @@ export async function listFollowUps(
     data: docs.map(toPublicFollowUp),
     pagination: {
       page,
-      limit,
+      limit: effectiveLimit,
       total,
-      totalPages: Math.ceil(total / limit),
-      hasNextPage: page < Math.ceil(total / limit),
+      totalPages: Math.ceil(total / effectiveLimit),
+      hasNextPage: page < Math.ceil(total / effectiveLimit),
       hasPreviousPage: page > 1,
     },
   };

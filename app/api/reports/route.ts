@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import mongoose from "mongoose";
 import { withApiHandler, ApiError } from "@/lib/server/errors";
 import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import type { AuthenticatedContext } from "@/lib/server/auth";
@@ -91,7 +92,9 @@ async function getOverviewReport(ctx: AuthenticatedContext) {
 }
 
 async function getFeeCollectionReport(ctx: AuthenticatedContext) {
-  const [monthlyData, statusBreakdown] = await Promise.all([
+  const now = new Date();
+
+  const [monthlyData, statusBreakdown, overdueFeeDocs] = await Promise.all([
     StudentFeeModel.aggregate<AggMonthly>([
       { $match: withInstituteScope(ctx, {}) },
       { $unwind: "$payments" },
@@ -103,13 +106,47 @@ async function getFeeCollectionReport(ctx: AuthenticatedContext) {
       { $match: withInstituteScope(ctx, {}) },
       { $group: { _id: "$status", count: { $sum: 1 }, totalDue: { $sum: "$dueAmount" } } },
     ]),
+    StudentFeeModel.find(withInstituteScope(ctx, { dueAmount: { $gt: 0 } }))
+      .populate<{ studentId: { _id: mongoose.Types.ObjectId; firstName: string; lastName: string; phone: string } }>("studentId", "firstName lastName phone")
+      .populate<{ batchId: { _id: mongoose.Types.ObjectId; name: string } }>("batchId", "name")
+      .sort({ dueAmount: -1 })
+      .limit(50)
+      .lean()
+      .exec(),
   ]);
+
+  // Build defaulters array: use earliest overdue installment dueDate to compute daysOverdue
+  const defaulters = overdueFeeDocs.map((fee) => {
+    const student = fee.studentId as unknown as { _id: mongoose.Types.ObjectId; firstName: string; lastName: string; phone: string } | null;
+    const batch = fee.batchId as unknown as { _id: mongoose.Types.ObjectId; name: string } | null;
+
+    // Find the earliest unpaid installment that is past due
+    const installments = (fee.installments ?? []) as Array<{ dueDate: Date; status: string; amount: number; paidAmount: number }>;
+    const overdueInstallment = installments
+      .filter((inst) => inst.status !== "paid" && new Date(inst.dueDate) < now)
+      .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())[0];
+
+    const dueDate = overdueInstallment ? new Date(overdueInstallment.dueDate) : now;
+    const daysOverdue = overdueInstallment
+      ? Math.floor((now.getTime() - dueDate.getTime()) / 86400000)
+      : 0;
+
+    return {
+      studentName: student ? `${student.firstName} ${student.lastName}` : "Unknown Student",
+      amount: (fee as unknown as { dueAmount: number }).dueAmount ?? 0,
+      dueDate: dueDate.toISOString(),
+      daysOverdue,
+      phone: student?.phone ?? undefined,
+      batchName: batch?.name ?? "—",
+    };
+  }).sort((a, b) => b.daysOverdue - a.daysOverdue);
 
   return {
     report: "fee-collection",
     data: {
       monthly:         monthlyData.map((d) => ({ month: d._id, collected: d.collected ?? 0, transactions: d.count ?? 0 })),
       statusBreakdown: statusBreakdown.map((d) => ({ status: d._id, count: d.count, totalDue: d.totalDue })),
+      defaulters,
     },
   };
 }
