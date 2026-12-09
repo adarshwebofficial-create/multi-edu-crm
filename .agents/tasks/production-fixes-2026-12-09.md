@@ -74,3 +74,39 @@ The `defaulters` array uses `studentName` (not `name`) to avoid confusion with M
 1. **Empty revenueChart on fresh accounts** — New accounts with no fee payments will see the "No revenue data yet" empty state in the chart. This is correct behavior.
 2. **Defaulters with no installments** — Fee records with `dueAmount > 0` but no installments (created without the installment-based flow) will show `daysOverdue: 0`. This is an edge case that should be rare with normal usage.
 3. **Lint pre-existing issues** — 528 lint problems exist in the codebase before these changes; none were introduced by this PR.
+
+---
+
+## Round 2 Fixes
+
+Three issues fixed (2 blocking, 1 advisory) in a single commit `7fa4499`.
+
+### ISSUE 1 — Followups sort order wrong on All/Completed tabs
+
+**File:** `lib/server/followup-service.ts`
+
+Changed the `.sort()` call in `listFollowUps` from the unconditional `{ scheduledAt: 1 }` to `{ scheduledAt: overdue ? 1 : -1 }`. Overdue tab still shows oldest-first (most urgent at top); All and Completed tabs now show newest-first.
+
+### ISSUE 2 — Overdue badge count under-reports
+
+**File:** `app/(dashboard)/followups/page.tsx`
+
+- Added `overdueCount` as dedicated state (`useState(0)`) instead of deriving it from the current tab's paginated list.
+- Added `fetchOverdueCount` callback that fetches `GET /api/followups?overdue=true&limit=1` and reads `data.pagination.total` — a cheap single-document query whose `total` reflects the full institute-wide count.
+- `fetchOverdueCount` runs on mount, on tab/search change (via `useEffect` dependency on `fetchFollowUps`), and after every create/complete/cancel/delete action.
+- Removed the old derived calculation `list.filter(f => f.status === "pending" && new Date(f.scheduledAt) < now).length` which was capped at the 20-item page.
+
+### ADVISORY — Fee Collection "0d / Moderate" confusion
+
+**File:** `app/(dashboard)/reports/page.tsx`
+
+In `FeeCollectionReport`, the Urgency column now shows **"Pending"** (badge-neutral) when `daysOverdue === 0`. The existing Critical / Urgent / Moderate labels are unchanged for `daysOverdue > 0`.
+
+### Build & Lint Status
+
+| Check | Result |
+|-------|--------|
+| `npm run build` | ✅ 0 errors, compiled successfully |
+| TypeScript check | ✅ Passed in 25.8s |
+| ESLint (modified files) | ✅ Exit 0 — no new errors introduced |
+| Commit | `7fa4499` — `fix: followup sort order, accurate overdue badge count, pending urgency label` |
