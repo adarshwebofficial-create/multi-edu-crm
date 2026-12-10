@@ -226,7 +226,11 @@ export async function middleware(req: NextRequest) {
           !isPublicApi(pathname) &&
           // Students read their notifications through the shared endpoint;
           // the route's own READ_ROLES check governs authorization.
-          !pathname.startsWith("/api/notifications"))
+          !pathname.startsWith("/api/notifications") &&
+          // Session check and logout must work for all authenticated roles,
+          // including students — the route itself is role-agnostic.
+          !pathname.startsWith("/api/auth/session") &&
+          !pathname.startsWith("/api/auth/logout"))
       ) {
         if (isApiPath(pathname)) {
           return NextResponse.json(

@@ -91,14 +91,23 @@ export async function POST(
       order: existingCount,
     });
 
-    // Recalculate totalMarks
+    // Recalculate totalMarks and proportionally rescale passingMarks
     const agg = await QuestionModel.aggregate([
       { $match: { examId: new mongoose.Types.ObjectId(id), instituteId } },
       { $group: { _id: null, total: { $sum: "$marks" } } },
     ]).exec();
-    const totalMarks = agg[0]?.total ?? question.marks;
+    const newTotal = agg[0]?.total ?? question.marks;
 
-    await ExamModel.findByIdAndUpdate(id, { $set: { totalMarks } }).exec();
+    const oldTotal = (exam as any).totalMarks as number;
+    const oldPassing = (exam as any).passingMarks as number;
+    let newPassing: number;
+    if (oldTotal > 0) {
+      newPassing = Math.max(1, Math.min(oldPassing, Math.round(oldPassing * newTotal / oldTotal)));
+    } else {
+      newPassing = Math.min(oldPassing, newTotal);
+    }
+
+    await ExamModel.findByIdAndUpdate(id, { $set: { totalMarks: newTotal, passingMarks: newPassing } }).exec();
 
     return question;
   });

@@ -274,7 +274,24 @@ export const batchCreateSchema = z.object({
 });
 export type BatchCreateInput = z.infer<typeof batchCreateSchema>;
 
-export const batchUpdateSchema = batchCreateSchema.partial();
+export const batchUpdateSchema = z.object({
+  name: z.string().trim().min(1, "Batch name is required.").max(120).optional(),
+  code: z.string().trim().max(50).optional().or(z.literal("")),
+  course: z.string().trim().min(1, "Course is required.").max(150).optional(),
+  stream: z.string().trim().max(100).optional().or(z.literal("")),
+  subject: z.string().trim().max(150).optional().or(z.literal("")),
+  timing: z.string().trim().max(100).optional().or(z.literal("")),
+  // No default — absent field stays undefined so the service skips it in $set
+  daysOfWeek: z.array(z.string()).optional(),
+  roomNumber: z.string().trim().max(50).optional().or(z.literal("")),
+  // No default — absent field stays undefined so the service skips it in $set
+  maxCapacity: z.coerce.number().int().min(1).optional(),
+  startDate: z.coerce.date().optional(),
+  endDate: z.coerce.date().optional(),
+  // No default — absent field stays undefined so the service skips it in $set
+  status: z.enum(BATCH_STATUSES as unknown as [string, ...string[]]).optional(),
+  facultyId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid faculty ID").optional().or(z.literal("")),
+});
 export type BatchUpdateInput = z.infer<typeof batchUpdateSchema>;
 
 export const batchListQuerySchema = z.object({

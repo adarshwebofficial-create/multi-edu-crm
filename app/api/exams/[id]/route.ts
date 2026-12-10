@@ -66,6 +66,28 @@ export async function PATCH(
       throw ApiError.BadRequest("No valid fields provided for update.");
     }
 
+    // Reject passingMarks > totalMarks (422 Unprocessable Entity)
+    if ($set.passingMarks !== undefined) {
+      const existing = await ExamModel.findOne(
+        withInstituteScope(ctx, { _id: new mongoose.Types.ObjectId(id) })
+      ).select("totalMarks").lean().exec();
+      if (!existing) {
+        throw ApiError.NotFound("Exam not found.");
+      }
+      const effectiveTotal = $set.totalMarks !== undefined
+        ? Number($set.totalMarks)
+        : (existing as any).totalMarks as number;
+      if (Number($set.passingMarks) > effectiveTotal) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: { code: "E_VALIDATION", message: "passingMarks cannot exceed totalMarks." },
+          }),
+          { status: 422, headers: { "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     const updated = await ExamModel.findOneAndUpdate(
       withInstituteScope(ctx, { _id: new mongoose.Types.ObjectId(id) }),
       { $set },

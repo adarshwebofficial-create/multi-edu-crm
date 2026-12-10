@@ -293,6 +293,10 @@ export async function recordPayment(
 
     installmentUpdates[`installments.$[elem${inst.installmentNumber}].paidAmount`] = newInstPaid;
     installmentUpdates[`installments.$[elem${inst.installmentNumber}].status`] = newInstStatus;
+    if (newInstStatus === "paid") {
+      installmentUpdates[`installments.$[elem${inst.installmentNumber}].paidDate`] =
+        input.paidDate ? new Date(input.paidDate) : new Date();
+    }
     remainingPayment -= allocToThis;
   }
 
@@ -306,9 +310,17 @@ export async function recordPayment(
     }
   }
 
-  // Build arrayFilters for positional updates
-  const arrayFilters = feeDoc.installments.map((inst) => ({
-    [`elem${inst.installmentNumber}.installmentNumber`]: inst.installmentNumber,
+  // Build arrayFilters only for installments that are actually referenced in
+  // the update map. MongoDB rejects array filters that have no corresponding
+  // positional operator in the $set, so we derive the set from the update keys.
+  const referencedElems = new Set<number>();
+  for (const key of Object.keys(installmentUpdates)) {
+    // Key format: "installments.$[elemN].field" — extract N
+    const match = key.match(/\$\[elem(\d+)\]/);
+    if (match) referencedElems.add(Number(match[1]));
+  }
+  const arrayFilters = Array.from(referencedElems).map((n) => ({
+    [`elem${n}.installmentNumber`]: n,
   }));
 
   // Atomic update — prevents lost updates from concurrent payments

@@ -25,9 +25,21 @@ async function recalcTotalMarks(examId: string, instituteId: mongoose.Types.Obje
     { $match: { examId: new mongoose.Types.ObjectId(examId), instituteId } },
     { $group: { _id: null, total: { $sum: "$marks" } } },
   ]).exec();
-  const totalMarks = agg[0]?.total ?? 0;
-  await ExamModel.findByIdAndUpdate(examId, { $set: { totalMarks } }).exec();
-  return totalMarks;
+  const newTotal = agg[0]?.total ?? 0;
+
+  // Proportionally rescale passingMarks so it stays consistent with totalMarks
+  const exam = await ExamModel.findById(examId).select("totalMarks passingMarks").lean().exec();
+  const oldTotal = (exam as any)?.totalMarks as number ?? 0;
+  const oldPassing = (exam as any)?.passingMarks as number ?? 0;
+  let newPassing: number;
+  if (oldTotal > 0) {
+    newPassing = Math.max(1, Math.min(oldPassing, Math.round(oldPassing * newTotal / oldTotal)));
+  } else {
+    newPassing = Math.min(oldPassing, newTotal);
+  }
+
+  await ExamModel.findByIdAndUpdate(examId, { $set: { totalMarks: newTotal, passingMarks: newPassing } }).exec();
+  return newTotal;
 }
 
 export async function PATCH(
