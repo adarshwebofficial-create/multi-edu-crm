@@ -117,7 +117,10 @@ export default function FacultyPage() {
   useEffect(() => { fetchFaculty(); }, [fetchFaculty]);
 
   function handleAddStaffClick() {
-    const activeCount = faculty.filter((f) => f.status !== "inactive").length;
+    // Count only real staff (owner is a free seat beyond maxStaff, not a paid staff slot)
+    const activeCount = faculty.filter(
+      (f) => f.status !== "inactive" && f.role !== "institute_owner"
+    ).length;
     if (activeCount >= planConfig.maxStaff) {
       setUpgradeModal({
         open: true,

@@ -1,0 +1,28 @@
+{
+  "project_type": "Next.js 16 App Router monolith (single package), education CRM, MongoDB (mongoose) + Redis (Upstash) sessions, JWT cookie `expecto_session` verified at the edge in middleware.ts",
+  "language": "TypeScript (strict), React client components with plain fetch",
+  "build_system": "npm; `npm run dev` (cross-env next dev, port 3000), `npm run build`, `npm run lint` (eslint). No unit test framework — verification is build + live API calls",
+  "test_framework": "none; manual API tests via curl (see scripts/run-all-tests.js for patterns) and saved cookie jars at .agents/tasks/gyan-peethika-test/{owner,staff,student}-cookies.txt",
+  "build_command": "npm run build",
+  "test_command": "npm run build (typecheck+build is the automated gate); live checks: start `npm run dev`, curl endpoints with `-H \"Origin: http://localhost:3000\"` (CSRF) and `-b <cookiejar>`",
+  "verification_instructions": "1) npm run build must pass with zero TS errors. 2) Start dev server (npm run dev, background, port 3000). 3) For each FEAT run the API checks in its verification array using the saved cookie jars. 4) Preserve all existing Gyan Peethika data — never delete/reset collections.",
+  "snapshot_or_generated_files": ".next/ build output (not committed); tsconfig.tsbuildinfo (already present, not part of changes)",
+  "environment_constraints": "Windows host, bash shell; MongoDB must be reachable (MONGODB_URI in .env) and Redis (Upstash) for sessions; POST/PATCH requests require Origin header http://localhost:3000 or middleware CSRF returns 403; dev server was stopped after the test run — the coder step must start its own; do NOT commit .agents/ task artifacts",
+  "contribution_requirements": "Follow existing conventions: services in lib/server/*-service.ts, Zod schemas in lib/server/validation.ts, routes are thin (parse + role check + service call), ApiError.* for errors, withInstituteScope for tenant filters. Commit locally on the current branch, never push. Run npm run build before committing.",
+  "key_patterns": "Route handlers: `withApiHandler(async () => { const ctx = await requireAuthWithOnboarding(); if (!WRITE_ROLES.includes(ctx.role)) throw ApiError.Forbidden(...); ... })` with `params: Promise<{id}>` (await it). Plan limits: getPlanConfig(ctx.institute.subscriptionPlan, ctx.institute.subscriptionStatus) from lib/plans.ts. Atomic Mongo updates with $inc/$set and arrayFilters in fee-service. Middleware (root middleware.ts) does edge JWT verify, rate limiting, CSRF, and role routing for student/parent.",
+  "relevant_files": [
+    "lib/plans.ts (plan definitions — only source of truth, no DB seed)",
+    "lib/server/faculty-service.ts (createFaculty limit check)",
+    "lib/server/fee-service.ts (recordPayment)",
+    "lib/server/exam-service.ts (toPublicExam, submitExamMarks)",
+    "lib/server/batch-service.ts (updateBatch field guard)",
+    "lib/server/validation.ts (batchCreateSchema/batchUpdateSchema, examCreateSchema, feePaymentSchema)",
+    "lib/server/portal-service.ts (result pass/fail evaluation, reads exam.passingMarks)",
+    "lib/server/models.ts (Exam/Batch/StudentFee schemas)",
+    "middleware.ts (student/parent API restrictions)",
+    "app/api/batches/[id]/route.ts, app/api/exams/[id]/route.ts, app/api/exams/[id]/questions/route.ts, app/api/exams/[id]/questions/[qid]/route.ts, app/api/fees/collect/route.ts, app/api/auth/session/route.ts",
+    "app/(dashboard)/faculty/page.tsx (client-side staff limit modal)",
+    "app/(dashboard)/batches/page.tsx (client-side batch limit modal)"
+  ],
+  "directory_structure": "app/api/* = REST routes per resource (thin); app/(dashboard) & app/(portal) = UI pages; lib/server/* = all server services, models, validation, auth, errors; lib/plans.ts = plan config shared by server and UI; middleware.ts = edge auth/CSRF/rate-limit; .agents/tasks/ = agent artifacts (not committed)"
+}

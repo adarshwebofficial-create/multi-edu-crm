@@ -1,0 +1,7 @@
+{
+  "task_id": "task-gyan-peethika-bugfix",
+  "task_description": "Fix five production bugs in expecto-edu-crm: trial plan limits blocking staff/batch creation, partial fee payment 500 (arrayFilters), passingMarks not revalidated when question edits shrink totalMarks, GET /api/auth/session 403 for students, and PATCH /api/batches/{id} wiping daysOfWeek.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005"],
+  "blocked_reason": null
+}

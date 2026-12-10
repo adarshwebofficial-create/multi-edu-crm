@@ -1,0 +1,26 @@
+{
+  "id": "FEAT-003",
+  "type": "fix",
+  "description": "HIGH: adding/editing/deleting exam questions recomputes exam.totalMarks (e.g. 100 -> 6) but never adjusts passingMarks, so a 100% attempt is graded 'fail'. Question routes: app/api/exams/[id]/questions/route.ts (POST recalculates inline) and app/api/exams/[id]/questions/[qid]/route.ts (recalcTotalMarks helper). Also PATCH app/api/exams/[id]/route.ts accepts passingMarks without validating against totalMarks.",
+  "status": "pending",
+  "steps": [
+    "app/api/exams/[id]/questions/[qid]/route.ts recalcTotalMarks: after computing the new totalMarks, fetch the exam's current passingMarks and old totalMarks, compute newPassing = oldTotal > 0 ? Math.max(1, Math.min(oldPassing, Math.round(oldPassing * newTotal / oldTotal))) : Math.min(oldPassing, newTotal); write both fields with one ExamModel.findByIdAndUpdate({ $set: { totalMarks, passingMarks: newPassing } }). Handle oldPassing = 0 by leaving it 0.",
+    "app/api/exams/[id]/questions/route.ts POST: replace the inline 'Recalculate totalMarks' block with the same clamp logic (either inline or by importing the shared helper — extract recalcTotalMarks into a small shared function in the same route file or lib/server/exam-service.ts and use it from both routes).",
+    "app/api/exams/[id]/route.ts PATCH: before building $set, load the exam (withInstituteScope); if body.passingMarks is provided and > exam.totalMarks, throw ApiError.BadRequest('Passing marks cannot exceed total marks.', { code: 'E_VALIDATION' }) (use the 422-mapping error style used elsewhere for validation). If body.totalMarks were ever allowed (it is not in ALLOWED_UPDATE_FIELDS — keep it excluded), no change needed.",
+    "Optional consistency sweep: lib/server/portal-service.ts and lib/server/results-service.ts evaluate pass/fail as marksObtained >= exam.passingMarks against live values, so they need no change; verify by reading them.",
+    "Run npm run build; commit locally ('fix(exams): clamp and proportionally rescale passingMarks when question edits change totalMarks')."
+  ],
+  "acceptance_criteria": [
+    "Adding questions that shrink an exam from 100 marks (passing 40) to 6 total sets passingMarks to 2 (40% of 6, min 1) — proportional, clamped, never > totalMarks",
+    "Deleting the last question (total 0) yields passingMarks 0 and no crash",
+    "PATCH /api/exams/{id} with passingMarks greater than the exam's totalMarks returns 422 E_VALIDATION and does not modify the exam",
+    "A student scoring 100% (6/6) on the rescaled exam is graded 'pass' in GET /api/portal/results",
+    "npm run build passes"
+  ],
+  "verification": [
+    "npm run build",
+    "Dev server up. With owner cookies: create exam (total 100, passing 40), add questions totalling 6 marks, GET /api/exams/{id} shows passingMarks 2. Student (student-cookies) starts + submits 6/6 via /api/portal/exams/{id}/submit, then GET /api/portal/results shows status 'pass'. PATCH /api/exams/{id} { passingMarks: 999 } -> 422"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -1,0 +1,273 @@
+
+> expecto-edu-crm@0.1.0 dev
+> cross-env NODE_OPTIONS=--max-old-space-size=4096 next dev
+
+▲ Next.js 16.2.9 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.1.6:3000
+- Environments: .env
+✓ Ready in 2.5s
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+- Experiments (use with caution):
+  · optimizePackageImports
+  · serverActions
+
+ GET /api/health 200 in 4.6s (next.js: 3.9s, proxy.ts: 610ms, application-code: 53ms)
+ GET /api/health 200 in 395ms (next.js: 13ms, proxy.ts: 365ms, application-code: 17ms)
+[05:54:48 UTC] [32mINFO[39m (expecto-edu-crm): [36mConnecting to MongoDB…[39m
+    [35misDev[39m: true
+    [35mdbName[39m: "expecto_edu_crm"
+[05:54:49 UTC] [32mINFO[39m (expecto-edu-crm): [36mMongoDB connected[39m
+    [35mhost[39m: "ac-kfy5nfa-shard-00-00.hmrj9vc.mongodb.net"
+    [35mport[39m: 27017
+    [35mdbName[39m: "expecto_edu_crm"
+ POST /api/auth/send-otp 200 in 4.3s (next.js: 673ms, proxy.ts: 358ms, application-code: 3.2s)
+[05:54:52 UTC] [32mINFO[39m (expecto-edu-crm): [36mOTP email sent[39m
+    [35mpurpose[39m: "signup"
+[05:55:09 UTC] [32mINFO[39m (expecto-edu-crm): [36mProcessing institute signup[39m
+    [35memail[39m: "[REDACTED]"
+    [35minstituteName[39m: "Gyan Peethika"
+[05:55:10 UTC] [32mINFO[39m (expecto-edu-crm): [36mInstitute owner signup complete[39m
+    [35muserId[39m: "6b1a3ebe3f4ef4a524afe24c"
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mslug[39m: "gyan-peethika"
+    [35mmembershipId[39m: "6b1a3ebe3f4ef4a524afe24e"
+ POST /api/auth/signup 200 in 1211ms (next.js: 209ms, proxy.ts: 374ms, application-code: 628ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ POST /api/institute/onboarding 200 in 1164ms (next.js: 107ms, proxy.ts: 562ms, application-code: 495ms)
+[05:55:25 UTC] [32mINFO[39m (expecto-edu-crm): [36mInstitute onboarding completed[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35muserId[39m: "6b1a3ebe3f4ef4a524afe24c"
+    [35mslug[39m: "gyan-peethika"
+ POST /api/courses 200 in 899ms (next.js: 439ms, proxy.ts: 172ms, application-code: 288ms)
+ POST /api/courses 200 in 348ms (next.js: 7ms, proxy.ts: 60ms, application-code: 280ms)
+ POST /api/courses 200 in 349ms (next.js: 8ms, proxy.ts: 60ms, application-code: 281ms)
+ POST /api/faculty 403 in 715ms (next.js: 97ms, proxy.ts: 200ms, application-code: 418ms)
+[05:55:46 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 403[39m
+    [35mcode[39m: "E_PLAN_LIMIT_REACHED"
+    [35mmessage[39m: "You have reached the staff limit (1) for your 7-Day Free Trial plan. Upgrade to Growth or Pro to add more team members."
+ POST /api/faculty 403 in 522ms (next.js: 9ms, proxy.ts: 114ms, application-code: 399ms)
+[05:55:46 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 403[39m
+    [35mcode[39m: "E_PLAN_LIMIT_REACHED"
+    [35mmessage[39m: "You have reached the staff limit (1) for your 7-Day Free Trial plan. Upgrade to Growth or Pro to add more team members."
+ POST /api/faculty 403 in 421ms (next.js: 7ms, proxy.ts: 66ms, application-code: 348ms)
+[05:55:47 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 403[39m
+    [35mcode[39m: "E_PLAN_LIMIT_REACHED"
+    [35mmessage[39m: "You have reached the staff limit (1) for your 7-Day Free Trial plan. Upgrade to Growth or Pro to add more team members."
+ POST /api/faculty 403 in 758ms (next.js: 10ms, proxy.ts: 347ms, application-code: 401ms)
+[05:56:01 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 403[39m
+    [35mcode[39m: "E_PLAN_LIMIT_REACHED"
+    [35mmessage[39m: "You have reached the staff limit (1) for your 7-Day Free Trial plan. Upgrade to Growth or Pro to add more team members."
+ POST /api/faculty 200 in 836ms (next.js: 7ms, proxy.ts: 353ms, application-code: 476ms)
+ POST /api/faculty 200 in 1035ms (next.js: 8ms, proxy.ts: 225ms, application-code: 803ms)
+ POST /api/auth/login 200 in 754ms (next.js: 100ms, proxy.ts: 259ms, application-code: 395ms)
+[05:57:31 UTC] [32mINFO[39m (expecto-edu-crm): [36mUser logged in[39m
+    [35muserId[39m: "6b1a3f3d3f4ef4a524afe252"
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mrole[39m: "admin"
+ POST /api/batches 200 in 919ms (next.js: 91ms, proxy.ts: 295ms, application-code: 533ms)
+[05:57:48 UTC] [32mINFO[39m (expecto-edu-crm): [36mBatch created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mbatchId[39m: "6b1a3f5c3f4ef4a524afe256"
+ POST /api/batches 200 in 845ms (next.js: 6ms, proxy.ts: 79ms, application-code: 761ms)
+[05:57:49 UTC] [32mINFO[39m (expecto-edu-crm): [36mBatch created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mbatchId[39m: "6b1a3f5d3f4ef4a524afe258"
+ POST /api/batches 200 in 571ms (next.js: 7ms, proxy.ts: 104ms, application-code: 461ms)
+[05:57:50 UTC] [32mINFO[39m (expecto-edu-crm): [36mBatch created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mbatchId[39m: "6b1a3f5e3f4ef4a524afe25a"
+ POST /api/exams 200 in 679ms (next.js: 58ms, proxy.ts: 217ms, application-code: 404ms)
+ POST /api/exams 200 in 509ms (next.js: 6ms, proxy.ts: 115ms, application-code: 388ms)
+ POST /api/exams 200 in 463ms (next.js: 7ms, proxy.ts: 58ms, application-code: 398ms)
+[05:58:23 UTC] [32mINFO[39m (expecto-edu-crm): [36mAnnouncement created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mannouncementId[39m: "6b1a3f7f3f4ef4a524afe25f"
+    [35muserId[39m: "6b1a3ebe3f4ef4a524afe24c"
+ POST /api/announcements 200 in 1185ms (next.js: 96ms, proxy.ts: 719ms, application-code: 370ms)
+[05:58:24 UTC] [32mINFO[39m (expecto-edu-crm): [36mAnnouncement created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mannouncementId[39m: "6b1a3f803f4ef4a524afe260"
+    [35muserId[39m: "6b1a3ebe3f4ef4a524afe24c"
+ POST /api/announcements 200 in 391ms (next.js: 7ms, proxy.ts: 55ms, application-code: 328ms)
+ POST /api/leads 200 in 665ms (next.js: 101ms, proxy.ts: 198ms, application-code: 367ms)
+[05:59:05 UTC] [32mINFO[39m (expecto-edu-crm): [36mLead created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mleadId[39m: "6b1a3fa93f4ef4a524afe261"
+    [35muserId[39m: "6b1a3ebe3f4ef4a524afe24c"
+ POST /api/leads 200 in 399ms (next.js: 9ms, proxy.ts: 58ms, application-code: 333ms)
+[05:59:06 UTC] [32mINFO[39m (expecto-edu-crm): [36mLead created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mleadId[39m: "6b1a3fa93f4ef4a524afe263"
+    [35muserId[39m: "6b1a3ebe3f4ef4a524afe24c"
+ GET /api/announcements 200 in 650ms (next.js: 6ms, proxy.ts: 291ms, application-code: 353ms)
+ GET /api/courses 200 in 514ms (next.js: 6ms, proxy.ts: 198ms, application-code: 311ms)
+ GET /api/faculty 200 in 350ms (next.js: 9ms, proxy.ts: 54ms, application-code: 287ms)
+ GET /api/batches 200 in 351ms (next.js: 6ms, proxy.ts: 64ms, application-code: 280ms)
+ GET /api/leads 200 in 409ms (next.js: 10ms, proxy.ts: 59ms, application-code: 340ms)
+ GET /api/exams 200 in 396ms (next.js: 9ms, proxy.ts: 57ms, application-code: 330ms)
+ GET /api/dashboard/stats 200 in 603ms (next.js: 102ms, proxy.ts: 107ms, application-code: 394ms)
+ GET /api/health 200 in 295ms (next.js: 12ms, proxy.ts: 260ms, application-code: 23ms)
+ GET /api/health 200 in 245ms (next.js: 8ms, proxy.ts: 225ms, application-code: 12ms)
+ GET /api/public/institutes 200 in 867ms (next.js: 452ms, proxy.ts: 343ms, application-code: 71ms)
+ GET /api/public/institutes/6b1a3ebe3f4ef4a524afe24d/batches 200 in 3.7s (next.js: 3.5s, proxy.ts: 173ms, application-code: 82ms)
+ GET /api/public/institutes/6b1a3ebe3f4ef4a524afe24d 404 in 898ms (next.js: 368ms, proxy.ts: 120ms, application-code: 409ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/auth/register-student 200 in 885ms (next.js: 105ms, proxy.ts: 185ms, application-code: 595ms)
+ POST /api/auth/login 403 in 445ms (next.js: 9ms, proxy.ts: 175ms, application-code: 260ms)
+[06:01:01 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 403[39m
+    [35mcode[39m: "E_REGISTRATION_PENDING"
+    [35mmessage[39m: "Aapka registration submit ho chuka hai. Coaching owner ke approval ke baad aap login kar sakenge."
+ POST /api/auth/login 200 in 817ms (next.js: 9ms, proxy.ts: 232ms, application-code: 576ms)
+[06:01:08 UTC] [32mINFO[39m (expecto-edu-crm): [36mUser logged in[39m
+    [35muserId[39m: "6b1a3f3d3f4ef4a524afe252"
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mrole[39m: "admin"
+ GET /api/students?limit=50 200 in 1442ms (next.js: 283ms, proxy.ts: 410ms, application-code: 749ms)
+ GET /api/students/approvals 200 in 1504ms (next.js: 417ms, proxy.ts: 419ms, application-code: 669ms)
+ GET /api/batches 200 in 347ms (next.js: 9ms, proxy.ts: 61ms, application-code: 277ms)
+ POST /api/students/approvals 200 in 1467ms (next.js: 6ms, proxy.ts: 282ms, application-code: 1178ms)
+ GET /api/students?limit=10 200 in 467ms (next.js: 7ms, proxy.ts: 231ms, application-code: 229ms)
+ GET /api/batches/6b1a3f5c3f4ef4a524afe256 200 in 3.5s (next.js: 3.0s, proxy.ts: 56ms, application-code: 421ms)
+ POST /api/students/approvals 400 in 394ms (next.js: 7ms, proxy.ts: 157ms, application-code: 230ms)
+[06:01:39 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 400[39m
+    [35mcode[39m: "E_BAD_REQUEST"
+    [35mmessage[39m: "Student is already active."
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/attendance 200 in 1108ms (next.js: 439ms, proxy.ts: 216ms, application-code: 453ms)
+ POST /api/auth/login 200 in 589ms (next.js: 12ms, proxy.ts: 66ms, application-code: 511ms)
+[06:01:44 UTC] [32mINFO[39m (expecto-edu-crm): [36mUser logged in[39m
+    [35muserId[39m: "6b1a40167cee6737fc47d0a7"
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mrole[39m: "student"
+ GET /api/attendance?batchId=6b1a3f5c3f4ef4a524afe256&date=2026-12-10 200 in 530ms (next.js: 11ms, proxy.ts: 188ms, application-code: 331ms)
+ POST /api/students 200 in 472ms (next.js: 9ms, proxy.ts: 57ms, application-code: 407ms)
+[06:01:48 UTC] [32mINFO[39m (expecto-edu-crm): [36mStudent created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mstudentId[39m: "6b1a404c3f4ef4a524afe26d"
+    [35madmissionNumber[39m: "ADM-858223"
+    [35muserId[39m: "6b1a3f3d3f4ef4a524afe252"
+ GET /api/portal/me 200 in 891ms (next.js: 414ms, proxy.ts: 53ms, application-code: 424ms)
+ GET /api/portal/fees 200 in 659ms (next.js: 291ms, proxy.ts: 61ms, application-code: 307ms)
+ GET /api/portal/exams 200 in 809ms (next.js: 349ms, proxy.ts: 52ms, application-code: 408ms)
+ GET /api/portal/announcements 200 in 716ms (next.js: 292ms, proxy.ts: 51ms, application-code: 373ms)
+ GET /api/portal/attendance 200 in 632ms (next.js: 304ms, proxy.ts: 58ms, application-code: 270ms)
+ GET /api/portal/results 200 in 721ms (next.js: 381ms, proxy.ts: 54ms, application-code: 286ms)
+ GET /api/portal/materials 200 in 834ms (next.js: 554ms, proxy.ts: 56ms, application-code: 224ms)
+ GET /api/portal/documents 200 in 1013ms (next.js: 316ms, proxy.ts: 53ms, application-code: 644ms)
+ POST /api/batches 200 in 465ms (next.js: 8ms, proxy.ts: 172ms, application-code: 285ms)
+[06:01:58 UTC] [32mINFO[39m (expecto-edu-crm): [36mBatch created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mbatchId[39m: "6b1a40563f4ef4a524afe26f"
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/batches/6b1a3f5c3f4ef4a524afe256/students 200 in 4.3s (next.js: 3.5s, proxy.ts: 100ms, application-code: 696ms)
+ GET /api/notifications 200 in 707ms (next.js: 109ms, proxy.ts: 253ms, application-code: 345ms)
+ GET /portal 200 in 5.1s (next.js: 2.3s, proxy.ts: 6ms, application-code: 2.8s)
+ GET /portal/fees 200 in 2.3s (next.js: 1823ms, proxy.ts: 19ms, application-code: 410ms)
+ GET /portal/exams 200 in 1644ms (next.js: 1264ms, proxy.ts: 7ms, application-code: 374ms)
+ GET /portal/announcements 200 in 1953ms (next.js: 1501ms, proxy.ts: 7ms, application-code: 445ms)
+[06:02:16 UTC] [32mINFO[39m (expecto-edu-crm): [36mFollow-up created[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mfollowUpId[39m: "6b1a40683f4ef4a524afe271"
+    [35muserId[39m: "6b1a3f3d3f4ef4a524afe252"
+ POST /api/followups 200 in 780ms (next.js: 123ms, proxy.ts: 189ms, application-code: 468ms)
+ GET /api/exams 200 in 455ms (next.js: 10ms, proxy.ts: 68ms, application-code: 377ms)
+ GET /api/fees?studentId=6b1a40183f4ef4a524afe266 200 in 429ms (next.js: 105ms, proxy.ts: 63ms, application-code: 261ms)
+ PATCH /api/followups/6b1a40683f4ef4a524afe271 200 in 5.0s (next.js: 4.2s, proxy.ts: 372ms, application-code: 416ms)
+[06:02:27 UTC] [32mINFO[39m (expecto-edu-crm): [36mFollow-up updated[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mfollowUpId[39m: "6b1a40683f4ef4a524afe271"
+    [35muserId[39m: "6b1a3f3d3f4ef4a524afe252"
+ PATCH /api/leads/6b1a3fa93f4ef4a524afe261 422 in 4.0s (next.js: 3.7s, proxy.ts: 79ms, application-code: 206ms)
+[06:02:31 UTC] [33mWARN[39m (expecto-edu-crm): [36mZod validation failed[39m
+    [35missues[39m: [
+      {
+        "path": "status",
+        "message": "Invalid option: expected one of \"new_enquiry\"|\"contacted\"|\"demo_scheduled\"|\"trial_class\"|\"negotiation\"|\"enrolled\"|\"lost\""
+      }
+    ]
+[06:02:37 UTC] [32mINFO[39m (expecto-edu-crm): [36mLead updated[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mleadId[39m: "6b1a3fa93f4ef4a524afe261"
+    [35muserId[39m: "6b1a3f3d3f4ef4a524afe252"
+    [35mfields[39m: [
+      "status",
+      "score",
+      "notes",
+      "updatedBy"
+    ]
+ PATCH /api/leads/6b1a3fa93f4ef4a524afe261 200 in 1075ms (next.js: 39ms, proxy.ts: 403ms, application-code: 633ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ PATCH /api/batches/6b1a40563f4ef4a524afe26f 200 in 439ms (next.js: 29ms, proxy.ts: 74ms, application-code: 336ms)
+ GET /api/exams/6b1a3f6e3f4ef4a524afe25c 200 in 4.3s (next.js: 3.7s, proxy.ts: 352ms, application-code: 276ms)
+ GET /api/exams/6b1a3f6e3f4ef4a524afe25c/questions 200 in 4.9s (next.js: 4.4s, proxy.ts: 223ms, application-code: 304ms)
+ GET /api/dashboard/stats 200 in 873ms (next.js: 10ms, proxy.ts: 361ms, application-code: 502ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/exams/6b1a3f6e3f4ef4a524afe25c/marks 200 in 5.0s (next.js: 4.2s, proxy.ts: 225ms, application-code: 525ms)
+ GET /api/subscription/status 403 in 913ms (next.js: 509ms, proxy.ts: 206ms, application-code: 198ms)
+[06:03:00 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 403[39m
+    [35mcode[39m: "E_FORBIDDEN"
+    [35mmessage[39m: "Role 'admin' is not permitted to perform this action."
+ POST /api/institute/onboarding 403 in 273ms (next.js: 10ms, proxy.ts: 67ms, application-code: 196ms)
+[06:03:01 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 403[39m
+    [35mcode[39m: "E_FORBIDDEN"
+    [35mmessage[39m: "Role 'admin' is not permitted to perform this action."
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/attendance 200 in 616ms (next.js: 11ms, proxy.ts: 174ms, application-code: 432ms)
+ PATCH /api/students/6b1a404c3f4ef4a524afe26d 200 in 5.2s (next.js: 4.9s, proxy.ts: 58ms, application-code: 259ms)
+[06:03:13 UTC] [32mINFO[39m (expecto-edu-crm): [36mStudent updated[39m
+    [35minstituteId[39m: "6b1a3ebe3f4ef4a524afe24d"
+    [35mstudentId[39m: "6b1a404c3f4ef4a524afe26d"
+    [35muserId[39m: "6b1a3f3d3f4ef4a524afe252"
+    [35mfields[39m: [
+      "admissionDate",
+      "notes",
+      "updatedBy"
+    ]
+ GET /login 200 in 367ms (next.js: 119ms, proxy.ts: 7ms, application-code: 241ms)
+ GET /dashboard 200 in 889ms (next.js: 140ms, proxy.ts: 10ms, application-code: 739ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ PATCH /api/exams/6b1a3f6e3f4ef4a524afe25c 200 in 627ms (next.js: 34ms, proxy.ts: 197ms, application-code: 396ms)
+ POST /api/exams/6b1a3f6e3f4ef4a524afe25c/questions 200 in 523ms (next.js: 34ms, proxy.ts: 58ms, application-code: 431ms)
+ POST /api/exams/6b1a3f6e3f4ef4a524afe25c/questions 200 in 519ms (next.js: 15ms, proxy.ts: 55ms, application-code: 449ms)
+ POST /api/exams/6b1a3f6e3f4ef4a524afe25c/questions 200 in 520ms (next.js: 16ms, proxy.ts: 59ms, application-code: 444ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ PATCH /api/exams/6b1a3f6e3f4ef4a524afe25c/publish 200 in 4.5s (next.js: 3.8s, proxy.ts: 311ms, application-code: 434ms)
+ GET /api/portal/exams 200 in 694ms (next.js: 11ms, proxy.ts: 314ms, application-code: 370ms)
+ POST /api/portal/exams/6b1a3f6e3f4ef4a524afe25c/start 200 in 4.2s (next.js: 3.4s, proxy.ts: 372ms, application-code: 477ms)
+ PATCH /api/portal/exams/6b1a3f6e3f4ef4a524afe25c/answer 200 in 3.9s (next.js: 3.3s, proxy.ts: 191ms, application-code: 494ms)
+ PATCH /api/portal/exams/6b1a3f6e3f4ef4a524afe25c/answer 200 in 845ms (next.js: 24ms, proxy.ts: 128ms, application-code: 693ms)
+ PATCH /api/portal/exams/6b1a3f6e3f4ef4a524afe25c/answer 200 in 583ms (next.js: 15ms, proxy.ts: 118ms, application-code: 450ms)
+ POST /api/portal/exams/6b1a3f6e3f4ef4a524afe25c/submit 200 in 4.3s (next.js: 3.3s, proxy.ts: 60ms, application-code: 869ms)
+ GET /api/portal/results 200 in 1055ms (next.js: 8ms, proxy.ts: 461ms, application-code: 586ms)
+ POST /api/portal/exams/6b1a3f6e3f4ef4a524afe25c/submit 409 in 409ms (next.js: 29ms, proxy.ts: 60ms, application-code: 321ms)
+[06:09:16 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 409[39m
+    [35mcode[39m: "E_CONFLICT"
+    [35mmessage[39m: "This exam has already been submitted."
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ PATCH /api/exams/6b1a3f6e3f4ef4a524afe25c 200 in 506ms (next.js: 24ms, proxy.ts: 171ms, application-code: 311ms)
+ GET /api/portal/results 200 in 368ms (next.js: 7ms, proxy.ts: 55ms, application-code: 306ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/fees/assign 200 in 693ms (next.js: 104ms, proxy.ts: 308ms, application-code: 282ms)
+ GET /api/portal/fees 200 in 432ms (next.js: 8ms, proxy.ts: 58ms, application-code: 365ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/fees/collect 500 in 727ms (next.js: 120ms, proxy.ts: 331ms, application-code: 277ms)
+[06:09:58 UTC] [31mERROR[39m (expecto-edu-crm): [36mUnhandled API error[39m
+    [35mstack[39m: "MongoServerError: The array filter for identifier 'elem2' was not used in the update { $push: { payments: { receiptNumber: \"REC-0001\", amount: 11333, paymentMode: \"upi\", transactionRef: \"UPI-TEST-0001\", paidDate: new Date(1796882998323), collectedBy: ObjectId('6b1a3ebe3f4ef4a524afe24c'), notes: \"Installment 1 via UPI\", _id: ObjectId('6b1a42363f4ef4a524afe292'), createdAt: new Date(1796882998323), updatedAt: new Date(1796882998323) } }, $set: { dueAmount: 22667, status: \"partial\", updatedBy: ObjectId('6b1a3ebe3f4ef4a524afe24c'), installments.$[elem1].paidAmount: 11333, installments.$[elem1].status: \"paid\", updatedAt: new Date(1796882998323) }, $inc: { paidAmount: 11333 } }\n    at Connection.sendCommand (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongodb\lib\cmap\connection.js:320:27)\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async Connection.command (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongodb\lib\cmap\connection.js:347:26)\n    at async Server.command (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongodb\lib\sdam\server.js:208:29)\n    at async executeOperationWithRetries (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongodb\lib\operations\execute_operation.js:193:32)\n    at async executeOperation (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongodb\lib\operations\execute_operation.js:83:16)\n    at async Collection.findOneAndUpdate (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongodb\lib\collection.js:544:16)\n    at async model.Query._findOneAndUpdate (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongoose\lib\query.js:3618:13)\n    at async maybeTracedQueryExec (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\mongoose\lib\query.js:4796:65)\n    at async recordPayment (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\.next\dev\server\chunks\[root-of-the-server]__0jj604e._.js:4978:21)\n    at async withApiHandler (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\.next\dev\server\chunks\[root-of-the-server]__1p_uec0._.js:274:22)\n    at async AppRouteRouteModule.do (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\compiled\next-server\app-route-turbo.runtime.dev.js:5:40131)\n    at async AppRouteRouteModule.handle (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\compiled\next-server\app-route-turbo.runtime.dev.js:5:47411)\n    at async responseGenerator (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\.next\dev\server\chunks\node_modules_next_0m8umqk._.js:17767:38)\n    at async AppRouteRouteModule.handleResponse (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\compiled\next-server\app-route-turbo.runtime.dev.js:1:228552)\n    at async handleResponse (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\.next\dev\server\chunks\node_modules_next_0m8umqk._.js:17830:32)\n    at async Module.handler (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\.next\dev\server\chunks\node_modules_next_0m8umqk._.js:17884:13)\n    at async DevServer.renderToResponseWithComponentsImpl (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\base-server.js:1462:9)\n    at async DevServer.renderPageComponent (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\base-server.js:1514:24)\n    at async DevServer.renderToResponseImpl (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\base-server.js:1564:32)\n    at async DevServer.pipeImpl (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\base-server.js:1044:25)\n    at async NextNodeServer.handleCatchallRenderRequest (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\next-server.js:338:17)\n    at async DevServer.handleRequestImpl (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\base-server.js:935:17)\n    at async C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\dev\next-dev-server.js:394:20\n    at async Span.traceAsyncFn (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\trace\trace.js:164:20)\n    at async DevServer.handleRequest (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\dev\next-dev-server.js:390:24)\n    at async invokeRender (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\lib\router-server.js:266:21)\n    at async handleRequest (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\lib\router-server.js:465:24)\n    at async requestHandlerImpl (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\lib\router-server.js:514:13)\n    at async Server.requestListener (C:\Users\Adarsh\Desktop\agency\multi-edu-crm\expecto-edu-crm\node_modules\next\dist\server\lib\start-server.js:225:13)"
+    error: "The array filter for identifier 'elem2' was not used in the update { $push: { payments: { receiptNumber: \"REC-0001\", amount: 11333, paymentMode: \"upi\", transactionRef: \"UPI-TEST-0001\", paidDate: new Date(1796882998323), collectedBy: ObjectId('6b1a3ebe3f4ef4a524afe24c'), notes: \"Installment 1 via UPI\", _id: ObjectId('6b1a42363f4ef4a524afe292'), createdAt: new Date(1796882998323), updatedAt: new Date(1796882998323) } }, $set: { dueAmount: 22667, status: \"partial\", updatedBy: ObjectId('6b1a3ebe3f4ef4a524afe24c'), installments.$[elem1].paidAmount: 11333, installments.$[elem1].status: \"paid\", updatedAt: new Date(1796882998323) }, $inc: { paidAmount: 11333 } }"
+ GET /api/portal/fees 200 in 592ms (next.js: 6ms, proxy.ts: 58ms, application-code: 527ms)
+(node:28068) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/fees/collect 200 in 889ms (next.js: 8ms, proxy.ts: 333ms, application-code: 547ms)
+ GET /api/portal/fees 200 in 515ms (next.js: 7ms, proxy.ts: 144ms, application-code: 364ms)
+ POST /api/materials 200 in 460ms (next.js: 59ms, proxy.ts: 185ms, application-code: 217ms)
+ GET /api/portal/materials 200 in 274ms (next.js: 5ms, proxy.ts: 58ms, application-code: 211ms)
+ GET /api/notifications 200 in 405ms (next.js: 5ms, proxy.ts: 98ms, application-code: 302ms)
+ POST /api/portal/exams/6b1a3f6e3f4ef4a524afe25c/proctor-event 409 in 4.2s (next.js: 3.3s, proxy.ts: 542ms, application-code: 411ms)
+[06:11:09 UTC] [33mWARN[39m (expecto-edu-crm): [36mAPI Error 409[39m
+    [35mcode[39m: "E_CONFLICT"
+    [35mmessage[39m: "This exam has already been submitted."
+ PATCH /api/notifications 200 in 531ms (next.js: 11ms, proxy.ts: 124ms, application-code: 397ms)
+ GET /api/notifications 200 in 415ms (next.js: 8ms, proxy.ts: 127ms, application-code: 280ms)
+ GET /api/portal/exams 200 in 834ms (next.js: 9ms, proxy.ts: 219ms, application-code: 606ms)
+ GET /api/portal/me 200 in 844ms (next.js: 9ms, proxy.ts: 49ms, application-code: 787ms)

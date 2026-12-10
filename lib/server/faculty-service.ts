@@ -70,9 +70,12 @@ export async function createFaculty(
   const instituteId = resolveInstituteId(ctx);
 
   const planConfig = getPlanConfig(ctx.institute.subscriptionPlan, ctx.institute.subscriptionStatus);
+  // maxStaff counts staff seats BEYOND the owner: the institute_owner membership
+  // (and student memberships, which are never staff) are excluded from the count.
   const activeStaffCount = await MembershipModel.countDocuments({
     instituteId,
     status: "active",
+    role: { $nin: ["student", "institute_owner"] },
   }).exec();
 
   if (activeStaffCount >= planConfig.maxStaff) {

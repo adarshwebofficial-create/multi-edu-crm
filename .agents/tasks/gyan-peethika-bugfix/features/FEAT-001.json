@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-001",
+  "type": "fix",
+  "description": "CRITICAL: trial plan limits make a new institute unusable. createFaculty in lib/server/faculty-service.ts counts ALL active memberships (including the institute_owner) against maxStaff, and lib/plans.ts sets trial maxStaff=1 / maxBatches=1, so a trial institute can add zero staff and only one batch. Redefine maxStaff as staff seats BEYOND the owner, exclude the owner from the count, and raise trial/starter limits with paid tiers strictly above trial.",
+  "status": "pending",
+  "steps": [
+    "lib/server/faculty-service.ts createFaculty: change the activeStaffCount query from { instituteId, status: 'active' } to { instituteId, status: 'active', role: { $nin: ['student', 'institute_owner'] } } and add a comment that maxStaff counts staff seats beyond the owner.",
+    "lib/plans.ts: FREE_TRIAL_PLAN -> maxStaff: 2, maxBatches: 3; update its highlights to 'Up to 15 Active Students', '2 Staff/Teacher Logins + Owner', '3 Batches'. SUBSCRIPTION_PLANS.starter -> maxStaff: 3, maxBatches: 5, highlights '3 Staff Logins + Owner', 'Up to 5 Batches'. Growth (5/10) and Enterprise (Infinity) stay as-is — strictly above trial.",
+    "app/(dashboard)/faculty/page.tsx handleAddStaffClick: activeCount currently counts all non-inactive faculty rows (owner included); filter out role === 'institute_owner' so the upgrade modal only triggers on real staff limit.",
+    "Run npm run build; commit locally (e.g. 'fix(plan-limits): exclude owner from staff count, raise trial/starter limits')."
+  ],
+  "acceptance_criteria": [
+    "On an institute whose subscription status is 'trial', POST /api/faculty succeeds twice (2 staff beyond owner) and fails with 403 E_PLAN_LIMIT_REACHED only on the 3rd",
+    "On a trial institute, POST /api/batches succeeds 3 times; the 4th returns 403 E_PLAN_LIMIT_REACHED",
+    "npm run build passes with no TypeScript errors",
+    "Existing Gyan Peethika data is untouched (no destructive writes)"
+  ],
+  "verification": [
+    "npm run build",
+    "Start dev server (npm run dev, background). In Mongo set a throwaway institute's subscription to { planId: 'free_trial', status: 'trial' } (or use the existing one after checking), then with owner cookies: POST /api/faculty x2 with Origin http://localhost:3000 -> 200 both; POST /api/batches x3 -> 200, 4th -> 403 E_PLAN_LIMIT_REACHED"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-004",
+  "type": "fix",
+  "description": "MEDIUM: GET /api/auth/session returns 403 'Students can only access portal.' for students (and POST /api/auth/logout is likewise blocked). The route app/api/auth/session/route.ts is role-agnostic and correct; the block comes from middleware.ts's student/parent branch, which denies every API path that is not /api/portal*, public, or /api/notifications*.",
+  "status": "pending",
+  "steps": [
+    "middleware.ts: in the student/parent branch, extend the allowed condition with `!pathname.startsWith('/api/auth/session')` and `!pathname.startsWith('/api/auth/logout')`, following the exact style of the existing `/api/notifications` carve-out, with a one-line comment (session must serve every authenticated role; logout must work for portal users).",
+    "Keep every other non-portal API path blocked for students (e.g. /api/courses stays 403 — by design).",
+    "Run npm run build; commit locally ('fix(auth): allow students to fetch session and log out')."
+  ],
+  "acceptance_criteria": [
+    "GET /api/auth/session with a student session returns 200 with { user, institute, role: 'student' }",
+    "POST /api/auth/logout with a student session (Origin header) returns 200 and clears the session",
+    "GET /api/courses with a student session still returns 403 E_FORBIDDEN",
+    "npm run build passes"
+  ],
+  "verification": [
+    "npm run build",
+    "Dev server up. curl -b .agents/tasks/gyan-peethika-test/student-cookies.txt http://localhost:3000/api/auth/session -> 200 role student; POST /api/auth/logout with Origin header -> 200; GET /api/courses with a fresh student login -> 403"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

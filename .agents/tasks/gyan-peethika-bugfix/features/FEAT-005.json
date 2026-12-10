@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-005",
+  "type": "fix",
+  "description": "MEDIUM: PATCH /api/batches/{id} wipes daysOfWeek (and silently resets maxCapacity to 40) when those fields are omitted. Root cause: lib/server/validation.ts line 277 defines batchUpdateSchema = batchCreateSchema.partial(), but Zod keeps each field's .default() under .partial(), so absent daysOfWeek parses to [] and absent maxCapacity to 40; updateBatch's `data[f] !== undefined` guard then sees defined values and overwrites the DB.",
+  "status": "pending",
+  "steps": [
+    "lib/server/validation.ts: replace `export const batchUpdateSchema = batchCreateSchema.partial();` with an explicit z.object listing every create field as optional with NO defaults (name, code, course, stream, subject, timing, daysOfWeek: z.array(z.string()).optional(), roomNumber, maxCapacity: z.coerce.number().int().min(1).optional(), startDate, endDate, status enum optional, facultyId). Keep the same regex/min rules as create.",
+    "Confirm lib/server/batch-service.ts updateBatch (undefined-guarded $set) needs no change — with no defaults, omitted fields stay undefined and are skipped.",
+    "Run npm run build; commit locally ('fix(batches): make batch PATCH a true partial update — no default injection')."
+  ],
+  "acceptance_criteria": [
+    "PATCH /api/batches/{id} with only { roomNumber, maxCapacity, facultyId } returns 200 and daysOfWeek is unchanged (e.g. still ['Saturday'])",
+    "PATCH with an explicit daysOfWeek array updates it; PATCH without maxCapacity leaves the stored capacity intact",
+    "POST /api/batches (create) still applies its defaults correctly — create path unchanged",
+    "npm run build passes"
+  ],
+  "verification": [
+    "npm run build",
+    "Dev server up. With staff cookies: POST /api/batches (daysOfWeek ['Saturday']), PATCH /api/batches/{id} { roomNumber: 'A-103', maxCapacity: 25, facultyId: <id> } -> 200 and GET shows daysOfWeek ['Saturday'] and original capacity unless explicitly set; PATCH { daysOfWeek: ['Monday'] } -> updates"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}
