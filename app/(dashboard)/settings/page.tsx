@@ -11,6 +11,7 @@ import { PiFloppyDisk, PiWhatsappLogo, PiKey,
   PiShieldCheck, PiLock, PiUploadSimple, PiBuildings,
 } from "react-icons/pi";
 import { BillingSubscriptionPanel } from "@/components/billing/BillingSubscriptionPanel";
+import { WhatsAppConnectPanel } from "@/components/settings/WhatsAppConnectPanel";
 
 const TABS = ["Institute", "Branches", "Roles & Permissions", "Integrations", "Billing"];
 
@@ -1180,18 +1181,19 @@ export default function SettingsPage() {
           )}
 
           {activeTab === "Integrations" && (
-            <div className="space-y-3">
+            <div className="space-y-4">
+              <WhatsAppConnectPanel />
               {[
                 {
                   title: "WhatsApp Business Cloud API",
-                  desc: "Automated bulk messaging, template sends, delivery status. Requires Meta Business account.",
+                  desc: "Official Meta Business API for high-volume template broadcasts.",
                   icon: <PiWhatsappLogo size={20} className="text-[#25D366]" />,
                   tier: "Business API",
                   connected: false,
                 },
                 {
-                  title: "WhatsApp Click-to-Chat (Free)",
-                  desc: "One-off wa.me links for manual messages. No API key needed — works out of the box.",
+                  title: "WhatsApp Click-to-Chat (Fallback)",
+                  desc: "One-off wa.me links when Owner WhatsApp is not linked. Works out of the box.",
                   icon: <PiWhatsappLogo size={20} className="text-[#25D366]" />,
                   tier: "Free",
                   connected: true,

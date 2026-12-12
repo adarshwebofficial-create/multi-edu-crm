@@ -106,6 +106,7 @@ export default function FeesPage() {
     receipt: ApiFeePayment;
     student: ApiStudentFee;
   } | null>(null);
+  const [waNotice, setWaNotice] = useState<string | null>(null);
 
   const fetchFees = useCallback(async () => {
     setLoading(true);
@@ -226,7 +227,7 @@ export default function FeesPage() {
     setShowPayModal(true);
   }
 
-  function openWhatsAppReminder(fee: ApiStudentFee) {
+  async function openWhatsAppReminder(fee: ApiStudentFee) {
     if (!canUseWhatsApp) {
       setUpgradeModal({
         open: true,
@@ -236,15 +237,35 @@ export default function FeesPage() {
       });
       return;
     }
-    const text = encodeURIComponent(
-      `Dear Parent of ${fee.studentName} (${fee.admissionNumber}),\n\nThis is a friendly reminder regarding the pending fee of ₹${fee.dueAmount.toLocaleString("en-IN")}. Please clear the due amount at the earliest.\n\nThank you,\nExpecto Academy`
-    );
+    const rawMessage = `Dear Parent of ${fee.studentName} (${fee.admissionNumber}),\n\nThis is a friendly reminder regarding the pending fee of ₹${fee.dueAmount.toLocaleString("en-IN")}. Please clear the due amount at the earliest.\n\nThank you,\nExpecto Academy`;
+
+    try {
+      const res = await fetch("/api/whatsapp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fee.phone, message: rawMessage }),
+      });
+      if (res.ok) {
+        setWaNotice(`WhatsApp fee reminder sent in background to ${fee.studentName} (${fee.phone}).`);
+        setTimeout(() => setWaNotice(null), 5000);
+        return;
+      }
+    } catch {
+      // Fallback to wa.me below
+    }
+
+    const text = encodeURIComponent(rawMessage);
     window.open(`https://wa.me/91${fee.phone}?text=${text}`, "_blank");
   }
 
   return (
     <div className="max-w-[1300px] mx-auto">
       {/* Header */}
+      {waNotice && (
+        <div className="mb-4 rounded-[var(--radius-sm)] border border-[#25D366]/30 bg-[#25D366]/10 px-4 py-2.5 text-xs font-500 text-[#1F6F54]">
+          {waNotice}
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 sm:mb-6">
         <div>
           <h1 className="font-heading font-700 text-2xl sm:text-[28px] text-[var(--color-ink)]">Fee Management</h1>
