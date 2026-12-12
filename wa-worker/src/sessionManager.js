@@ -1,4 +1,5 @@
 import makeWASocket, {
+  Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
 } from "@whiskeysockets/baileys";
@@ -88,7 +89,7 @@ export class SessionManager {
         auth: state,
         logger,
         printQRInTerminal: false,
-        browser: ["Expecto EduCRM", "Chrome", "120.0.0"],
+        browser: Browsers.ubuntu("Chrome"),
         syncFullHistory: false,
         markOnlineOnConnect: false,
       });
