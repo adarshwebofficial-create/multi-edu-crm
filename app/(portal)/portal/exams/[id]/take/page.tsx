@@ -75,6 +75,8 @@ export default function TakeExamPage() {
   const [metaError, setMetaError] = useState<string | null>(null);
   const [agreedToRules, setAgreedToRules] = useState(false);
   const [startLoading, setStartLoading] = useState(false);
+  const [savingAnswer, setSavingAnswer] = useState(false);
+  const [saveToast, setSaveToast] = useState<"saved" | "error" | null>(null);
 
   // Active exam state
   const [attemptData, setAttemptData] = useState<AttemptData | null>(null);
@@ -340,16 +342,26 @@ export default function TakeExamPage() {
   // ── Save answer to API ────────────────────────────────────────────────────
 
   const saveAnswer = useCallback(async (questionId: string, answer: string) => {
+    setSavingAnswer(true);
+    setSaveToast(null);
     try {
-      await fetch(`/api/portal/exams/${examIdRef.current}/answer`, {
+      const res = await fetch(`/api/portal/exams/${examIdRef.current}/answer`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ questionId, answer }),
       });
-      setSavedAnswers((prev) => ({ ...prev, [questionId]: answer }));
+      if (res.ok) {
+        setSavedAnswers((prev) => ({ ...prev, [questionId]: answer }));
+        setSaveToast("saved");
+        setTimeout(() => setSaveToast(null), 2000);
+      } else {
+        setSaveToast("error");
+      }
     } catch {
-      // silently fail
+      setSaveToast("error");
+    } finally {
+      setSavingAnswer(false);
     }
   }, []);
 
@@ -561,7 +573,7 @@ export default function TakeExamPage() {
           <button
             onClick={handleStartExam}
             disabled={!agreedToRules || startLoading}
-            className="btn btn-primary w-full mt-5 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full mt-5 py-3 rounded-lg bg-[#007AFF] hover:bg-[#0066D6] text-white font-heading font-600 text-sm shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {startLoading ? "Starting..." : "Start Test & Enter Fullscreen"}
           </button>
@@ -617,7 +629,7 @@ export default function TakeExamPage() {
 
           <button
             onClick={() => setShowSubmitConfirm(true)}
-            className="btn btn-primary text-xs px-3 py-1.5"
+            className="bg-[#16A34A] hover:bg-[#15803D] text-white font-heading font-600 text-xs px-3.5 py-1.5 rounded-lg shadow-sm transition-colors cursor-pointer"
           >
             Submit Test
           </button>
@@ -818,16 +830,33 @@ export default function TakeExamPage() {
                 <button
                   onClick={handlePrevious}
                   disabled={currentQIndex === 0}
-                  className="btn text-xs px-4 py-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="bg-[var(--color-surface)] border border-[var(--color-hairline)] text-[var(--color-ink)] hover:bg-[var(--color-canvas)] font-heading font-600 text-xs px-4 py-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   ← Previous
                 </button>
-                <button
-                  onClick={handleSaveAndNext}
-                  className="btn btn-primary text-xs px-5 py-2"
-                >
-                  {currentQIndex < questions.length - 1 ? "Save & Next →" : "Save Answer"}
-                </button>
+                <div className="flex items-center gap-3">
+                  {saveToast === "saved" && (
+                    <span className="text-xs font-heading font-600 text-[#16A34A]">
+                      Saved ✓
+                    </span>
+                  )}
+                  {saveToast === "error" && (
+                    <span className="text-xs font-heading font-600 text-[#DC2626]">
+                      Save failed — retry
+                    </span>
+                  )}
+                  <button
+                    onClick={handleSaveAndNext}
+                    disabled={savingAnswer}
+                    className="bg-[#007AFF] hover:bg-[#0066D6] text-white font-heading font-600 text-xs px-5 py-2 rounded-lg shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    {savingAnswer
+                      ? "Saving..."
+                      : currentQIndex < questions.length - 1
+                      ? "Save & Next →"
+                      : "Save Answer"}
+                  </button>
+                </div>
               </div>
             </div>
           ) : (

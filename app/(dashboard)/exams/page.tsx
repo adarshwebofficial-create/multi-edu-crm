@@ -105,7 +105,16 @@ interface AttemptDetail {
   studentId: string;
   studentName: string;
   answers: Array<{
-    questionId: { _id: string; text: string; type: string; marks: number };
+    questionId: {
+      _id: string;
+      text: string;
+      type: string;
+      marks: number;
+      options?: QuestionOption[];
+      correctOptionIds?: string[];
+      correctAnswers?: string[];
+      expectedOutput?: string;
+    };
     answer: string;
     marksAwarded: number;
     isCorrect?: boolean;
@@ -1191,29 +1200,86 @@ export default function ExamsPage() {
                           </div>
                         ) : (
                           <div className="divide-y divide-[var(--color-hairline)]">
-                            {attemptDetail.answers.map((a, i) => (
-                              <div key={a.questionId._id} className="p-4">
-                                <div className="flex items-start justify-between gap-3 mb-2">
-                                  <div className="flex-1">
-                                    <p className="text-xs font-heading font-600 text-[var(--color-ink-muted)] mb-1">Q{i + 1} · {a.questionId.type} · {a.questionId.marks}M</p>
-                                    <p className="text-sm text-[var(--color-ink)]">{a.questionId.text}</p>
+                            {attemptDetail.answers.map((a, i) => {
+                              const q = a.questionId;
+                              const isMcq = q.type === "mcq_single" || q.type === "mcq_multi";
+                              const optMap = new Map((q.options || []).map((o) => [o.id, o.text]));
+
+                              // Resolve student's answer text (convert MCQ option IDs to readable option text)
+                              const studentDisplay = !a.answer
+                                ? ""
+                                : isMcq
+                                ? a.answer
+                                    .split(",")
+                                    .map((id) => optMap.get(id.trim()) || id.trim())
+                                    .join(", ")
+                                : a.answer;
+
+                              // Resolve expected / correct answer text
+                              const correctDisplay = isMcq
+                                ? (q.correctOptionIds || [])
+                                    .map((id) => optMap.get(id) || id)
+                                    .filter(Boolean)
+                                    .join(", ")
+                                : q.type === "code"
+                                ? q.expectedOutput || ""
+                                : (q.correctAnswers || []).filter(Boolean).join(", ");
+
+                              return (
+                                <div key={q._id} className="p-4">
+                                  <div className="flex items-start justify-between gap-3 mb-2">
+                                    <div className="flex-1">
+                                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                                        <p className="text-xs font-heading font-600 text-[var(--color-ink-muted)]">
+                                          Q{i + 1} · {q.type} · {q.marks}M
+                                        </p>
+                                        {typeof a.isCorrect === "boolean" && (
+                                          <span
+                                            className={cn(
+                                              "text-[10px] font-heading font-600 px-2 py-0.5 rounded-full",
+                                              a.isCorrect
+                                                ? "bg-[#25D366]/15 text-[#1F6F54]"
+                                                : "bg-red-500/10 text-red-600"
+                                            )}
+                                          >
+                                            {a.isCorrect ? "✓ Correct" : "✗ Incorrect"}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-sm text-[var(--color-ink)]">{q.text}</p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                                      <label className="text-[11px] text-[var(--color-ink-muted)]">Marks:</label>
+                                      <input
+                                        type="number" min="0" max={q.marks}
+                                        value={gradeMarks[q._id] ?? a.marksAwarded}
+                                        onChange={(ev) => setGradeMarks({ ...gradeMarks, [q._id]: parseFloat(ev.target.value) || 0 })}
+                                        className="w-16 h-7 px-2 font-mono text-xs bg-[var(--color-canvas)] border border-[var(--color-hairline)] rounded focus:outline-none focus:border-[var(--color-gold)]"
+                                      />
+                                      <span className="text-[11px] text-[var(--color-ink-muted)]">/ {q.marks}</span>
+                                    </div>
                                   </div>
-                                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                                    <label className="text-[11px] text-[var(--color-ink-muted)]">Marks:</label>
-                                    <input
-                                      type="number" min="0" max={a.questionId.marks}
-                                      value={gradeMarks[a.questionId._id] ?? a.marksAwarded}
-                                      onChange={(ev) => setGradeMarks({ ...gradeMarks, [a.questionId._id]: parseFloat(ev.target.value) || 0 })}
-                                      className="w-16 h-7 px-2 font-mono text-xs bg-[var(--color-canvas)] border border-[var(--color-hairline)] rounded focus:outline-none focus:border-[var(--color-gold)]"
-                                    />
-                                    <span className="text-[11px] text-[var(--color-ink-muted)]">/ {a.questionId.marks}</span>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div className="bg-[var(--color-canvas)] rounded p-2.5 text-xs">
+                                      <span className="block text-[10px] font-heading font-600 uppercase text-[var(--color-ink-muted)] mb-0.5">
+                                        Student Answer
+                                      </span>
+                                      <span className="font-mono text-[var(--color-ink)] whitespace-pre-wrap">
+                                        {studentDisplay || <span className="italic text-[var(--color-ink-muted)]">No answer</span>}
+                                      </span>
+                                    </div>
+                                    <div className="bg-[#25D366]/5 border border-[#25D366]/20 rounded p-2.5 text-xs">
+                                      <span className="block text-[10px] font-heading font-600 uppercase text-[#1F6F54] mb-0.5">
+                                        Correct Answer
+                                      </span>
+                                      <span className="font-mono text-[var(--color-ink)] whitespace-pre-wrap">
+                                        {correctDisplay || <span className="italic text-[var(--color-ink-muted)]">Not set</span>}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
-                                <div className="bg-[var(--color-canvas)] rounded p-2.5 text-xs font-mono text-[var(--color-ink-secondary)]">
-                                  {a.answer || <span className="italic text-[var(--color-ink-muted)]">No answer</span>}
-                                </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -1667,6 +1733,22 @@ export default function ExamsPage() {
                     />
                   </div>
                 </>
+              )}
+
+              {/* Subjective */}
+              {questionForm.type === "subjective" && (
+                <div>
+                  <label className="block text-[10px] font-heading font-600 uppercase tracking-wider text-[var(--color-ink-muted)] mb-1">
+                    Correct / Model Answer (for teacher reference &amp; grading)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={questionForm.correctAnswers[0] ?? ""}
+                    onChange={(e) => setQuestionForm({ ...questionForm, correctAnswers: [e.target.value] })}
+                    placeholder="Write the expected / model answer so teachers can compare during grading..."
+                    className="w-full px-3 py-2 text-sm bg-[var(--color-canvas)] border border-[var(--color-hairline)] rounded-[var(--radius-sm)] text-[var(--color-ink)] focus:outline-none resize-none"
+                  />
+                </div>
               )}
 
               <div className="flex items-center gap-2 pt-2 border-t border-[var(--color-hairline)]">

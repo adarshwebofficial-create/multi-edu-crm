@@ -22,6 +22,7 @@ export default function PortalExamsPage() {
   const router = useRouter();
   const [exams, setExams] = useState<ExamCard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [startingId, setStartingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -94,7 +95,11 @@ export default function PortalExamsPage() {
             <ExamCardItem
               key={exam.id}
               exam={exam}
-              onStart={() => router.push(`/portal/exams/${exam.id}/take`)}
+              isStarting={startingId === exam.id}
+              onStart={() => {
+                setStartingId(exam.id);
+                router.push(`/portal/exams/${exam.id}/take`);
+              }}
             />
           ))}
         </div>
@@ -105,9 +110,11 @@ export default function PortalExamsPage() {
 
 function ExamCardItem({
   exam,
+  isStarting,
   onStart,
 }: {
   exam: ExamCard;
+  isStarting: boolean;
   onStart: () => void;
 }) {
   const statusColor =
@@ -191,18 +198,19 @@ function ExamCardItem({
         {exam.attemptStatus === "not_started" && (
           <button
             onClick={onStart}
-            className="btn btn-primary text-xs px-4 py-2"
+            disabled={isStarting}
+            className="inline-flex items-center gap-2 bg-[#007AFF] hover:bg-[#0066D6] text-white font-heading font-600 text-xs px-4 py-2 rounded-lg shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
           >
-            Start Test
+            {isStarting ? "Starting..." : "Start Test"}
           </button>
         )}
         {exam.attemptStatus === "in_progress" && (
           <button
             onClick={onStart}
-            className="btn text-xs px-4 py-2"
-            style={{ backgroundColor: "#F59E0B", color: "#fff", borderColor: "#F59E0B" }}
+            disabled={isStarting}
+            className="inline-flex items-center gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-white font-heading font-600 text-xs px-4 py-2 rounded-lg shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
           >
-            Resume
+            {isStarting ? "Starting..." : "Resume Test"}
           </button>
         )}
         {exam.attemptStatus === "submitted" && (
