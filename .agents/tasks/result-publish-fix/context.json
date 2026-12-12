@@ -1,0 +1,29 @@
+{
+  "project_type": "Next.js 16 App Router full-stack CRM (TypeScript, MongoDB via Mongoose)",
+  "language": "TypeScript",
+  "build_system": "Next.js with npm. Build: `npm run build`. Dev: `npm run dev` (uses cross-env, port 3000 by default). No separate compile step.",
+  "test_framework": "None — no test suite is configured in this project.",
+  "build_command": "npm run build",
+  "test_command": "npm run build (TypeScript errors surface here; no unit tests)",
+  "verification_instructions": "Run `npm run build` from the workspace root c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm. A clean build with no TypeScript or JSX errors is the pass criterion. Do NOT start the dev server.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows host, bash shell. Do NOT restart or start the dev server. All file paths must be absolute starting with c:/Users/Adarsh/Desktop/agency/multi-edu-crm/expecto-edu-crm/.",
+  "contribution_requirements": "No AGENTS.md or CONTRIBUTING.md found. Follow existing code style: withApiHandler wrapper for all API routes, requireAuth/requireAuthWithOnboarding for auth, withInstituteScope for all DB queries, ApiError.* for errors.",
+  "key_patterns": "API routes use `withApiHandler(async () => { ... })` wrapper from lib/server/errors.ts. Auth via `requireAuth()` or `requireAuthWithOnboarding()`. All DB queries scoped via `withInstituteScope(ctx, filter)`. WhatsApp sent via `triggerInstituteWhatsAppAlert({ instituteId, ruleKey, phone, message })` from lib/server/whatsapp-alerts.ts — fire-and-forget, never throws. Models defined in a single lib/server/models.ts. Services in lib/server/*-service.ts. App URL read with `getServerEnv().NEXT_PUBLIC_APP_URL`.",
+  "relevant_files": [
+    "lib/server/models.ts",
+    "lib/server/portal-service.ts",
+    "lib/server/exam-service.ts",
+    "lib/server/results-service.ts",
+    "lib/server/whatsapp-alerts.ts",
+    "lib/server/env.ts",
+    "app/api/portal/results/route.ts",
+    "app/api/exams/[id]/publish/route.ts",
+    "app/api/portal/exams/[id]/submit/route.ts",
+    "app/(portal)/portal/results/page.tsx",
+    "app/(portal)/portal/exams/[id]/take/page.tsx",
+    "app/(dashboard)/exams/page.tsx",
+    "app/(dashboard)/results/page.tsx"
+  ],
+  "directory_structure": "app/(portal)/portal/ — student-facing portal pages and API; app/(dashboard)/ — owner/staff dashboard pages; app/api/ — all API route handlers; lib/server/ — all server-side services and models; lib/ — shared utilities."
+}

@@ -1,0 +1,7 @@
+{
+  "task_id": "task-result-publish-fix",
+  "task_description": "Fix the exam result visibility bug (students see scores even when showResultsImmediately=false) and add a Publish Results feature that gates student result access and sends WhatsApp notifications to student + guardian.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

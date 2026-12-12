@@ -1,0 +1,1 @@
+{"verdict": "APPROVED", "findings": ["notifiedCount in POST /api/exams/[id]/publish-results response always returns 0 because the variable is incremented inside a fire-and-forget void IIFE that runs after the return statement. Not user-facing since the dashboard ignores this field, but misleading for any future API consumer."]}
