@@ -196,12 +196,24 @@ export async function getPortalResults(ctx: AuthenticatedContext) {
   const results = exams.map((ex: any) => {
     const r = (ex.results || []).find((x: any) => x.studentId.toString() === student._id.toString());
     if (!r) return null;
+
+    const examId = ex._id.toString();
+    const title = ex.title;
+    const subject = ex.subject;
+    const examDate = new Date(ex.examDate).toISOString();
+
+    const isResultVisible = ex.showResultsImmediately !== false || Boolean(ex.resultsPublished);
+    if (!isResultVisible) {
+      return { examId, title, subject, examDate, published: false };
+    }
+
     const pct = ex.totalMarks > 0 ? Math.round((r.marksObtained / ex.totalMarks) * 100) : 0;
     return {
-      examId: ex._id.toString(),
-      title: ex.title,
-      subject: ex.subject,
-      examDate: new Date(ex.examDate).toISOString(),
+      examId,
+      title,
+      subject,
+      examDate,
+      published: true,
       totalMarks: ex.totalMarks,
       passingMarks: ex.passingMarks,
       marksObtained: r.marksObtained,

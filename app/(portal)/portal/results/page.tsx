@@ -55,18 +55,18 @@ export default function PortalResultsPage() {
                   </td>
                   <td className="font-mono text-xs text-[var(--color-ink-muted)]">{formatDate(r.examDate)}</td>
                   <td className="font-mono text-sm font-500 text-[var(--color-ink)]">
-                    {r.isAbsent ? "Absent" : <>{r.marksObtained}<span className="text-[var(--color-ink-muted)]">/{r.totalMarks}</span></>}
+                    {r.published === false ? "—" : r.isAbsent ? "Absent" : <>{r.marksObtained}<span className="text-[var(--color-ink-muted)]">/{r.totalMarks}</span></>}
                   </td>
                   <td>
                     <span className="font-mono text-sm font-500" style={{
-                      color: r.isAbsent ? "var(--color-ink-muted)" : r.percent >= 80 ? "var(--color-success)" : r.percent >= 60 ? "var(--color-gold-text)" : "var(--color-danger)"
+                      color: r.published === false ? "var(--color-ink-muted)" : r.isAbsent ? "var(--color-ink-muted)" : r.percent >= 80 ? "var(--color-success)" : r.percent >= 60 ? "var(--color-gold-text)" : "var(--color-danger)"
                     }}>
-                      {r.isAbsent ? "—" : `${r.percent}%`}
+                      {r.published === false ? "—" : r.isAbsent ? "—" : `${r.percent}%`}
                     </span>
                   </td>
                   <td>
-                    <span className={`badge ${r.status === "pass" ? "badge-success" : r.status === "fail" ? "badge-danger" : "badge-neutral"}`}>
-                      {r.status}
+                    <span className={`badge ${r.published === false ? "badge-neutral" : r.status === "pass" ? "badge-success" : r.status === "fail" ? "badge-danger" : "badge-neutral"}`}>
+                      {r.published === false ? "Pending" : r.status}
                     </span>
                   </td>
                 </tr>

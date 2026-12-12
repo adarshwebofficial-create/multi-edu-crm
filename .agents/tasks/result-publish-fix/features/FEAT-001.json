@@ -1,0 +1,22 @@
+{
+  "id": "FEAT-001",
+  "type": "fix",
+  "description": "Fix the student portal result visibility bug. Currently getPortalResults() in lib/server/portal-service.ts returns full score data for every exam regardless of exam.showResultsImmediately. The fix: (1) add resultsPublished boolean field to the Exam model, (2) in getPortalResults, skip returning score data for any exam where showResultsImmediately===false and resultsPublished!==true — return a placeholder with published:false instead, (3) update the portal results UI to render a 'Result pending' state for those rows.",
+  "status": "completed",
+  "steps": [
+    "Open lib/server/models.ts. In the IExam interface (around line 1120), add: resultsPublished?: boolean; resultsPublishedAt?: Date;. In ExamSchema (around line 1155), add: resultsPublished: { type: Boolean, default: false }, resultsPublishedAt: { type: Date }. Keep all surrounding code unchanged.",
+    "Open lib/server/portal-service.ts. In getPortalResults(), after fetching the exam list, update the .map() to check: const isResultVisible = ex.showResultsImmediately !== false || Boolean((ex as any).resultsPublished); If isResultVisible is false, return { examId, title, subject, examDate, published: false } — no marksObtained, percent, status, totalMarks, passingMarks. Otherwise return the existing full result object as-is but with published: true added.",
+    "Open app/(portal)/portal/results/page.tsx. Update the table row rendering: if r.published === false, render the Score cell as '—', the % cell as '—', and the Status cell as a neutral badge reading 'Pending'. Keep the exam title and date cells unchanged so the student can see the exam was taken."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "ExamSchema in lib/server/models.ts contains resultsPublished: { type: Boolean, default: false }",
+    "getPortalResults() in lib/server/portal-service.ts checks showResultsImmediately and resultsPublished before returning score data",
+    "Portal results page shows 'Pending' badge for unpublished results instead of marks"
+  ],
+  "verification": [
+    "npm run build — must complete with zero errors"
+  ],
+  "blocked_reason": null,
+  "findings": "All three steps implemented successfully. Build passes with zero TypeScript errors. resultsPublished/resultsPublishedAt added to IExam interface and ExamSchema. getPortalResults() now gates score data on showResultsImmediately and resultsPublished. Portal results page renders '—' / '—' / 'Pending' badge for unpublished rows."
+}

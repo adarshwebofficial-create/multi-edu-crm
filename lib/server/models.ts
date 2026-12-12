@@ -1133,6 +1133,8 @@ export interface IExam extends Document {
   instructions?: string;
   showResultsImmediately?: boolean;
   allowedViolations?: number;
+  resultsPublished?: boolean;
+  resultsPublishedAt?: Date;
   results: IExamResult[];
   createdBy?: mongoose.Types.ObjectId;
   updatedBy?: mongoose.Types.ObjectId;
@@ -1198,6 +1200,8 @@ const ExamSchema = new Schema<IExam>(
     instructions: { type: String, trim: true, maxlength: 1000 },
     showResultsImmediately: { type: Boolean, default: true },
     allowedViolations: { type: Number, default: 3 },
+    resultsPublished: { type: Boolean, default: false },
+    resultsPublishedAt: { type: Date },
     results: [ExamResultSchema],
     createdBy: {
       type: Schema.Types.ObjectId,
