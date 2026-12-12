@@ -31,6 +31,7 @@ export interface PublicExam {
     remarks?: string;
   }>;
   createdAt: string;
+  resultsPublished?: boolean;
 }
 
 type LeanDoc = any;
@@ -81,6 +82,7 @@ function toPublicExam(doc: LeanDoc, studentCount?: number): PublicExam {
     studentCount:   studentCount ?? results.length,
     results,
     createdAt: new Date(doc.createdAt as string).toISOString(),
+    resultsPublished: Boolean((doc as any).resultsPublished),
   };
 }
 

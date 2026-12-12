@@ -47,6 +47,7 @@ interface ApiExam {
   instructions?: string;
   showResultsImmediately?: boolean;
   allowedViolations?: number;
+  resultsPublished?: boolean;
 }
 
 type QuestionType = "mcq_single" | "mcq_multi" | "fill" | "code" | "subjective" | "mixed";
@@ -225,6 +226,7 @@ export default function ExamsPage() {
 
   // Publish state
   const [publishLoading, setPublishLoading] = useState(false);
+  const [publishResultsLoading, setPublishResultsLoading] = useState(false);
 
   // Edit exam metadata state
   const [showEditModal, setShowEditModal] = useState(false);
@@ -456,6 +458,32 @@ export default function ExamsPage() {
       // silent
     } finally {
       setPublishLoading(false);
+    }
+  }
+
+  // ── Publish Results ───────────────────────────────────────────────────────
+  async function handlePublishResults() {
+    if (!currentExam) return;
+    if (!confirm("Publish results for all students? They will receive a WhatsApp notification. This cannot be undone.")) return;
+    setPublishResultsLoading(true);
+    try {
+      const res = await fetch(`/api/exams/${currentExam.id}/publish-results`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (json.success) {
+        setSavedToast("Results published and students notified via WhatsApp.");
+        setTimeout(() => setSavedToast(""), 3000);
+        fetchExams();
+      } else {
+        const msg = json.error || "Failed to publish results.";
+        setSavedToast(msg);
+        setTimeout(() => setSavedToast(""), 3000);
+      }
+    } catch {
+      // silent
+    } finally {
+      setPublishResultsLoading(false);
     }
   }
 
@@ -919,6 +947,23 @@ export default function ExamsPage() {
                             Publish Test
                           </Button>
                         </div>
+                      )}
+
+                      {/* Publish Results */}
+                      {currentExam.isPublished && currentExam.showResultsImmediately === false && !currentExam.resultsPublished && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={handlePublishResults}
+                          disabled={publishResultsLoading}
+                        >
+                          {publishResultsLoading ? "Publishing…" : "Publish Results"}
+                        </Button>
+                      )}
+                      {currentExam.resultsPublished === true && (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-sm)] bg-[var(--color-success)]/15 text-[var(--color-success)] text-xs font-heading font-600">
+                          Results Published ✓
+                        </span>
                       )}
 
                       {/* Delete */}

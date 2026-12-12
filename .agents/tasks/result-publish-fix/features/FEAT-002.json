@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Add the Publish Results action for owner/teacher. This feature is independent of FEAT-001 in direction (FEAT-001 must be done first because it adds the resultsPublished field that FEAT-002 sets). Steps: (1) create POST /api/exams/[id]/publish-results route that sets resultsPublished=true and fires WhatsApp notifications to student+guardian, (2) expose resultsPublished in the exam list API (toPublicExam in exam-service.ts), (3) add a 'Publish Results' button with confirmation dialog to the dashboard exams page.",
+  "status": "completed",
+  "steps": [
+    "Create file app/api/exams/[id]/publish-results/route.ts. The POST handler: (a) requireAuthWithOnboarding, check role in ['institute_owner','admin','teacher','super_admin']; (b) validate id with mongoose.Types.ObjectId.isValid; (c) ensureMongoConnected; (d) find exam with withInstituteScope; (e) if not found throw ApiError.NotFound; (f) if already resultsPublished return early with { resultsPublished: true, notifiedCount: 0 }; (g) set resultsPublished=true, resultsPublishedAt=new Date() with findOneAndUpdate; (h) fetch batch students via BatchModel.findById(exam.batchId).select('studentIds'); (i) for each student in exam.results array, find their StudentModel record for firstName, lastName, phone, guardianPhone; (j) send WhatsApp via triggerInstituteWhatsAppAlert with ruleKey 'resultAlert' — student message and guardian message using templates from the task spec; (k) use getServerEnv().NEXT_PUBLIC_APP_URL for the portal link; (l) return { resultsPublished: true, notifiedCount: N }. Import: withApiHandler, ApiError from lib/server/errors; requireAuthWithOnboarding from lib/server/auth; ExamModel, StudentModel, BatchModel from lib/server/models; withInstituteScope, resolveInstituteId from lib/server/tenant; ensureMongoConnected from lib/server/db; triggerInstituteWhatsAppAlert from lib/server/whatsapp-alerts; getServerEnv from lib/server/env; mongoose.",
+    "Open lib/server/exam-service.ts. In the toPublicExam() function return object, add: resultsPublished: Boolean((doc as any).resultsPublished), after the existing createdAt field. Also add resultsPublished?: boolean to the PublicExam interface.",
+    "Open app/(dashboard)/exams/page.tsx. (a) Add resultsPublished?: boolean to the ApiExam interface. (b) Add state: const [publishResultsLoading, setPublishResultsLoading] = useState(false). (c) Add handler handlePublishResults() that: shows window.confirm dialog with text 'Publish results for all students? They will receive a WhatsApp notification. This cannot be undone.'; on confirm calls POST /api/exams/{currentExam.id}/publish-results; on success calls fetchExams() and sets savedToast to 'Results published and students notified via WhatsApp.'. (d) In the Summary Card action bar (after the Publish Test / Unpublish button), add: if currentExam.isPublished && currentExam.showResultsImmediately === false && !currentExam.resultsPublished, show a 'Publish Results' Button (variant='primary', size='sm') calling handlePublishResults, disabled when publishResultsLoading. If currentExam.resultsPublished===true, show a disabled span/badge 'Results Published ✓' in success color."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "app/api/exams/[id]/publish-results/route.ts exists and exports a POST handler",
+    "PublicExam interface and toPublicExam() in lib/server/exam-service.ts include resultsPublished",
+    "Dashboard exams page shows 'Publish Results' button for published exams with showResultsImmediately=false and resultsPublished=false",
+    "Dashboard exams page shows 'Results Published ✓' when resultsPublished=true"
+  ],
+  "verification": [
+    "npm run build — must complete with zero errors"
+  ],
+  "blocked_reason": null,
+  "findings": "All three steps implemented successfully. Build passes with zero TypeScript errors. POST /api/exams/[id]/publish-results route created with auth, institute scope, early-return if already published, resultsPublished/resultsPublishedAt update, and fire-and-forget WhatsApp notifications to student phone and guardian phone (if different). resultsPublished added to PublicExam interface and toPublicExam() in exam-service.ts. Dashboard exams page has publishResultsLoading state, handlePublishResults handler with confirm dialog and POST call, and 'Publish Results' button shown when isPublished && showResultsImmediately===false && !resultsPublished, plus disabled 'Results Published ✓' badge when resultsPublished===true."
+}
