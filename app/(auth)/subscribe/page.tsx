@@ -53,6 +53,7 @@ function SubscribePageInner() {
   // never flash a default plan/cycle (risk R2).
   const planParam = searchParams.get("plan");
   const cycleParam = searchParams.get("cycle");
+  const cfOrderIdParam = searchParams.get("cf_order_id");
   const isStep2 = isPaidPlanId(planParam);
 
   const [selectedPlan, setSelectedPlan] = useState<PlanId>(
@@ -94,6 +95,8 @@ function SubscribePageInner() {
 
   const [manualUtrOpen, setManualUtrOpen] = useState(false);
   const [statusChecked, setStatusChecked] = useState(false); // guards one-time on-mount status call
+  const [verifyingReturnOrder, setVerifyingReturnOrder] = useState(Boolean(cfOrderIdParam));
+  const [redirectingToDashboard, setRedirectingToDashboard] = useState(false);
 
   // Verify a Cashfree order (after popup closes or return_url redirect)
   async function verifyCashfreeOrder(orderId: string) {
@@ -107,12 +110,11 @@ function SubscribePageInner() {
       });
       const json = await res.json();
       if (res.ok && json.success && json.data?.paid) {
-        setCashfreeStatusMsg("Payment verified! Your plan is now active. Redirecting to dashboard…");
+        setRedirectingToDashboard(true);
+        setCashfreeStatusMsg("Payment verified! Your plan is now active. Opening your dashboard…");
         await refresh();
-        setTimeout(() => {
-          sessionStorage.removeItem("upi_launched");
-          router.replace("/dashboard");
-        }, 1200);
+        sessionStorage.removeItem("upi_launched");
+        router.replace("/dashboard");
       } else {
         setCashfreeErrorMsg(json?.data?.message || json?.error?.message || "Payment was not completed.");
       }
@@ -120,6 +122,7 @@ function SubscribePageInner() {
       setCashfreeErrorMsg("Could not verify payment status. Please try again.");
     } finally {
       setPayingCashfree(false);
+      setVerifyingReturnOrder(false);
     }
   }
 
@@ -193,17 +196,19 @@ function SubscribePageInner() {
   }, []);
 
   // Unauthenticated → login. Staff/portal roles never belong here.
+  // Never bounce to /login while verifying a Cashfree return_url order or redirecting to dashboard.
   useEffect(() => {
     if (!hydrated || authLoading) return;
+    if (cfOrderIdParam || verifyingReturnOrder || redirectingToDashboard) return;
     if (!user) {
       router.replace("/login");
     }
-  }, [hydrated, authLoading, user, router]);
+  }, [hydrated, authLoading, user, router, cfOrderIdParam, verifyingReturnOrder, redirectingToDashboard]);
 
   // On-mount status check: once hydrated + user available, fetch current status
   // to redirect if already approved or resume polling if pending.
   useEffect(() => {
-    if (!hydrated || !user || statusChecked) return;
+    if (!hydrated || !user || statusChecked || cfOrderIdParam) return;
     setStatusChecked(true);
     (async () => {
       try {
@@ -212,6 +217,7 @@ function SubscribePageInner() {
         const data = json?.data;
         if (res.ok && json?.success && data) {
           if (data.status === "approved" && data.subscriptionStatus === "active") {
+            setRedirectingToDashboard(true);
             await refresh();
             router.replace("/dashboard");
           } else if (data.status === "pending") {
@@ -224,7 +230,7 @@ function SubscribePageInner() {
         // ignore, form shows normally
       }
     })();
-  }, [hydrated, user, statusChecked, refresh, router]);
+  }, [hydrated, user, statusChecked, cfOrderIdParam, refresh, router]);
 
   // ── UTR verification polling (PART 2, risk R3) ──
   // While a UTR submission is pending, poll /api/subscription/status every
@@ -446,6 +452,28 @@ function SubscribePageInner() {
     } finally {
       setActivatingTrial(false);
     }
+  }
+
+  if (verifyingReturnOrder || redirectingToDashboard) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4 text-center">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-8 max-w-sm w-full shadow-sm space-y-3">
+          {redirectingToDashboard ? (
+            <PiCheckCircle size={36} className="text-[#16A34A] mx-auto" />
+          ) : (
+            <div className="w-9 h-9 rounded-full border-2 border-[#1E40AF] border-t-transparent animate-spin mx-auto" />
+          )}
+          <h2 className="font-heading font-700 text-base text-[#0F172A]">
+            {redirectingToDashboard ? "Payment Verified!" : "Verifying Your Payment…"}
+          </h2>
+          <p className="text-xs text-[#475569] leading-relaxed">
+            {redirectingToDashboard
+              ? "Your subscription is active. Opening your dashboard…"
+              : "Please wait a moment while we confirm your payment and activate your institute."}
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (!hydrated || authLoading) {
