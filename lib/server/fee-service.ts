@@ -8,6 +8,7 @@ import { ensureMongoConnected } from "./db";
 import { FeeAssignInput, FeePaymentInput, FeeListQuery } from "./validation";
 import { auditCreate, auditUpdate } from "./audit";
 import { createNotification, createNotificationsForInstituteStaff } from "./notification-service";
+import { triggerInstituteWhatsAppAlert } from "./whatsapp-alerts";
 
 export interface PublicStudentFee {
   id: string;
@@ -376,6 +377,25 @@ export async function recordPayment(
       link: "/fees",
       severity: "info",
     }).catch(() => {});
+
+    const targetPhone = (s as any).guardianPhone || (s as any).phone;
+    if (targetPhone) {
+      const instName = ctx.institute?.name || "Institute";
+      const receiptMsg =
+        `Namaste! 🙏\n\n` +
+        `*Fee Payment Receipt — ${instName}*\n` +
+        `Student: *${sName}*\n` +
+        `Receipt No: *${receiptNumber}*\n` +
+        `Amount Paid: *₹${Number(input.amount).toLocaleString("en-IN")}*\n` +
+        `Remaining Due: *₹${Number(newDueAmount).toLocaleString("en-IN")}*\n\n` +
+        `Thank you for your payment!`;
+      await triggerInstituteWhatsAppAlert({
+        instituteId: feeDoc.instituteId.toString(),
+        ruleKey: "feeReceiptAlert",
+        phone: targetPhone,
+        message: receiptMsg,
+      });
+    }
   })().catch(() => {});
 
   return toPublicFee(updated);

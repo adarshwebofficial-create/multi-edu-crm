@@ -16,6 +16,9 @@ import {
   PiSignOut,
   PiShieldWarning,
   PiArrowsClockwise,
+  PiPencilSimple,
+  PiClock,
+  PiBellRinging,
 } from "react-icons/pi";
 
 interface WAStatus {
@@ -25,6 +28,79 @@ interface WAStatus {
   phone: string | null;
   name: string | null;
   lastError: string | null;
+}
+
+type RuleKey =
+  | "absentAlert"
+  | "resultAlert"
+  | "feeReceiptAlert"
+  | "feeOverdueAlert"
+  | "leadWelcomeAlert";
+
+interface RuleConfig {
+  enabled: boolean;
+  delayMinutes: number;
+  delayDays: number;
+}
+
+type RulesMap = Record<RuleKey, RuleConfig>;
+
+const DEFAULT_RULES: RulesMap = {
+  absentAlert: { enabled: true, delayMinutes: 0, delayDays: 0 },
+  resultAlert: { enabled: true, delayMinutes: 0, delayDays: 0 },
+  feeReceiptAlert: { enabled: true, delayMinutes: 0, delayDays: 0 },
+  feeOverdueAlert: { enabled: false, delayMinutes: 0, delayDays: 3 },
+  leadWelcomeAlert: { enabled: false, delayMinutes: 0, delayDays: 0 },
+};
+
+const RULE_META: {
+  key: RuleKey;
+  title: string;
+  desc: string;
+  delayHint: string;
+}[] = [
+  {
+    key: "absentAlert",
+    title: "Student Absent Alert",
+    desc: "Attendance mein student absent mark hone par parent ke WhatsApp par automatic message jaaye.",
+    delayHint: "Kitni der baad bhejna hai (e.g. Immediate ya 15–30 min baad)",
+  },
+  {
+    key: "resultAlert",
+    title: "Test / Exam Result Alert",
+    desc: "Result publish ya marks enter hone par parent/student ko marks & percentage WhatsApp par bheje.",
+    delayHint: "Result publish hone ke turant baad ya kuch min/din baad",
+  },
+  {
+    key: "feeReceiptAlert",
+    title: "Fee Payment Receipt",
+    desc: "Fee collect hone par parent ko paid amount, receipt number aur remaining balance ka confirmation bheje.",
+    delayHint: "Fee collect hone ke turant baad ya delay ke saath",
+  },
+  {
+    key: "feeOverdueAlert",
+    title: "Fee Overdue / Due Reminder",
+    desc: "Jinki fee due date ke baad bhi baaki hai, unhe automatic/scheduled fee reminder bheje.",
+    delayHint: "Due date ke kitne din baad overdue reminder jaaye",
+  },
+  {
+    key: "leadWelcomeAlert",
+    title: "New Enquiry / Lead Welcome",
+    desc: "Naya admission enquiry/lead CRM mein add hone par student/parent ko welcome message bheje.",
+    delayHint: "Enquiry add hone ke turant baad ya kuch minute baad",
+  },
+];
+
+function formatDelayLabel(rule: RuleConfig, isOverdue = false): string {
+  const days = rule.delayDays || 0;
+  const mins = rule.delayMinutes || 0;
+  if (days === 0 && mins === 0) {
+    return isOverdue ? "Immediate (Same Day)" : "Immediate (Turant)";
+  }
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} Day${days > 1 ? "s" : ""}`);
+  if (mins > 0) parts.push(`${mins} Min`);
+  return isOverdue ? `After ${parts.join(" ")} Overdue` : `After ${parts.join(" ")}`;
 }
 
 export function WhatsAppConnectPanel() {
@@ -47,6 +123,16 @@ export function WhatsAppConnectPanel() {
     text: string;
   } | null>(null);
 
+  // Auto-alert rules state
+  const [rules, setRules] = useState<RulesMap>(DEFAULT_RULES);
+  const [rulesLoading, setRulesLoading] = useState(true);
+  const [savingRuleKey, setSavingRuleKey] = useState<RuleKey | null>(null);
+  const [editingRule, setEditingRule] = useState<RuleKey | null>(null);
+  const [editDays, setEditDays] = useState(0);
+  const [editMinutes, setEditMinutes] = useState(0);
+  const [runningOverdue, setRunningOverdue] = useState(false);
+  const [overdueResult, setOverdueResult] = useState<string | null>(null);
+
   const fetchStatus = useCallback(async () => {
     try {
       const res = await fetch("/api/whatsapp/status", { cache: "no-store" });
@@ -64,9 +150,79 @@ export function WhatsAppConnectPanel() {
     }
   }, []);
 
+  const fetchRules = useCallback(async () => {
+    try {
+      const res = await fetch("/api/whatsapp/rules", { cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && json.success && json.data?.rules) {
+        setRules(json.data.rules);
+      }
+    } catch {
+      // keep defaults
+    } finally {
+      setRulesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchStatus();
-  }, [fetchStatus]);
+    fetchRules();
+  }, [fetchStatus, fetchRules]);
+
+  async function saveRulePatch(key: RuleKey, patch: Partial<RuleConfig>) {
+    setSavingRuleKey(key);
+    const updated = { ...rules[key], ...patch };
+    setRules((prev) => ({ ...prev, [key]: updated }));
+    try {
+      const res = await fetch("/api/whatsapp/rules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rules: { [key]: updated } }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success && json.data?.rules) {
+        setRules(json.data.rules);
+      }
+    } finally {
+      setSavingRuleKey(null);
+    }
+  }
+
+  function openEditModal(key: RuleKey) {
+    setEditingRule(key);
+    setEditDays(rules[key].delayDays || 0);
+    setEditMinutes(rules[key].delayMinutes || 0);
+  }
+
+  async function handleSaveTiming(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingRule) return;
+    await saveRulePatch(editingRule, {
+      delayDays: Math.max(0, Math.min(30, Number(editDays) || 0)),
+      delayMinutes: Math.max(0, Math.min(1440, Number(editMinutes) || 0)),
+    });
+    setEditingRule(null);
+  }
+
+  async function handleRunOverdueNow() {
+    setRunningOverdue(true);
+    setOverdueResult(null);
+    try {
+      const res = await fetch("/api/whatsapp/overdue-run", { method: "POST" });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setOverdueResult(
+          `Sent ${json.data.sentCount} overdue reminder(s) (Skipped: ${json.data.skippedCount}).`
+        );
+      } else {
+        setOverdueResult(json?.error?.message || "Could not send overdue reminders.");
+      }
+    } catch {
+      setOverdueResult("Network error while running overdue reminders.");
+    } finally {
+      setRunningOverdue(false);
+    }
+  }
 
   // Auto-poll every 3s while QR is waiting to be scanned or connecting
   useEffect(() => {
@@ -326,6 +482,220 @@ export function WhatsAppConnectPanel() {
               {testFeedback.text}
             </p>
           )}
+        </div>
+      )}
+
+      {/* Automatic WhatsApp Alerts — Owner Controls (Toggles + Edit Timing) */}
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <PiBellRinging size={17} className="text-[var(--color-accent)]" />
+            <div>
+              <h5 className="font-heading font-600 text-sm text-[var(--color-ink)]">
+                Automatic WhatsApp Alerts (Owner Controls)
+              </h5>
+              <p className="text-[11px] text-[var(--color-ink-secondary)]">
+                Select karein kaun se alerts automatically jaayein aur Edit par click karke timing (turant / kitne minute / kitne din baad) set karein.
+              </p>
+            </div>
+          </div>
+          {rulesLoading && <PiSpinner size={15} className="animate-spin text-[var(--color-ink-muted)]" />}
+        </div>
+
+        <div className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+          {RULE_META.map((item) => {
+            const cfg = rules[item.key];
+            const isOverdue = item.key === "feeOverdueAlert";
+            const isSaving = savingRuleKey === item.key;
+
+            return (
+              <div
+                key={item.key}
+                className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-heading font-600 text-xs sm:text-sm text-[var(--color-ink)]">
+                      {item.title}
+                    </span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-500 border",
+                        cfg.enabled
+                          ? "bg-[#25D366]/10 text-[#1F6F54] border-[#25D366]/30"
+                          : "bg-black/5 text-[var(--color-ink-muted)] border-[var(--color-hairline)]"
+                      )}
+                    >
+                      <PiClock size={11} />
+                      {formatDelayLabel(cfg, isOverdue)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--color-ink-secondary)] mt-0.5 leading-relaxed">
+                    {item.desc}
+                  </p>
+                  {isOverdue && overdueResult && (
+                    <p className="text-[11px] font-500 text-[#1F6F54] mt-1">{overdueResult}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  {isOverdue && canManage && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleRunOverdueNow}
+                      disabled={runningOverdue || !isConnected}
+                      title={
+                        isConnected
+                          ? "Send overdue reminders right now"
+                          : "Connect WhatsApp first"
+                      }
+                    >
+                      {runningOverdue ? (
+                        <PiSpinner size={13} className="animate-spin mr-1" />
+                      ) : (
+                        <PiPaperPlaneTilt size={13} className="mr-1" />
+                      )}
+                      Run Now
+                    </Button>
+                  )}
+
+                  {canManage && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => openEditModal(item.key)}
+                      disabled={isSaving}
+                    >
+                      <PiPencilSimple size={13} className="mr-1" />
+                      Edit
+                    </Button>
+                  )}
+
+                  {/* Toggle Switch */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={cfg.enabled}
+                    disabled={!canManage || isSaving}
+                    onClick={() => saveRulePatch(item.key, { enabled: !cfg.enabled })}
+                    title={cfg.enabled ? "Turn OFF auto-alert" : "Turn ON auto-alert"}
+                    className={cn(
+                      "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none",
+                      cfg.enabled ? "bg-[#25D366]" : "bg-gray-300 dark:bg-gray-700",
+                      (!canManage || isSaving) && "opacity-60 cursor-not-allowed"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform",
+                        cfg.enabled ? "translate-x-6" : "translate-x-1"
+                      )}
+                    />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Edit Timing Modal */}
+      {editingRule && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] max-w-md w-full p-5 shadow-xl space-y-4">
+            <div>
+              <h4 className="font-heading font-600 text-base text-[var(--color-ink)]">
+                Edit Timing — {RULE_META.find((r) => r.key === editingRule)?.title}
+              </h4>
+              <p className="text-xs text-[var(--color-ink-secondary)] mt-0.5">
+                {RULE_META.find((r) => r.key === editingRule)?.delayHint}
+              </p>
+            </div>
+
+            {/* Quick Presets */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-600 text-[var(--color-ink-muted)] uppercase tracking-wide">
+                Quick Select
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "Immediate (Turant)", d: 0, m: 0 },
+                  { label: "15 Min", d: 0, m: 15 },
+                  { label: "30 Min", d: 0, m: 30 },
+                  { label: "1 Hour", d: 0, m: 60 },
+                  { label: "1 Day", d: 1, m: 0 },
+                  { label: "3 Days", d: 3, m: 0 },
+                  { label: "7 Days", d: 7, m: 0 },
+                ].map((preset) => {
+                  const active = editDays === preset.d && editMinutes === preset.m;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setEditDays(preset.d);
+                        setEditMinutes(preset.m);
+                      }}
+                      className={cn(
+                        "px-2.5 py-1 rounded-md text-xs border transition-colors",
+                        active
+                          ? "bg-[#25D366]/15 border-[#25D366] text-[#1F6F54] font-600"
+                          : "bg-[var(--color-canvas)] border-[var(--color-hairline)] text-[var(--color-ink-secondary)] hover:text-[var(--color-ink)]"
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveTiming} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-500 text-[var(--color-ink)] mb-1">
+                    Days (0 – 30)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={editDays}
+                    onChange={(e) => setEditDays(Number(e.target.value))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-500 text-[var(--color-ink)] mb-1">
+                    Minutes (0 – 1440)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={1440}
+                    value={editMinutes}
+                    onChange={(e) => setEditMinutes(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditingRule(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  Save Timing
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

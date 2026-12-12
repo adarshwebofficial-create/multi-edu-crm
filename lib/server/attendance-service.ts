@@ -6,6 +6,7 @@ import { ApiError } from "./errors";
 import { logger } from "./logger";
 import { ensureMongoConnected } from "./db";
 import { AttendanceSaveInput } from "./validation";
+import { triggerInstituteWhatsAppAlert } from "./whatsapp-alerts";
 
 export interface PublicAttendance {
   id: string;
@@ -151,6 +152,41 @@ export async function saveBatchAttendance(
     },
     { new: true, upsert: true, runValidators: true }
   ).lean().exec();
+
+  // Fire-and-forget WhatsApp absent alerts for students marked absent
+  const absentIds = formattedRecords
+    .filter((r) => r.status === "absent")
+    .map((r) => r.studentId);
+  if (absentIds.length > 0) {
+    const instIdStr = instituteId.toString();
+    const instName = ctx.institute?.name || "Institute";
+    const batchName = (batch as any).name || "Batch";
+    void (async () => {
+      const students = (await StudentModel.find({
+        _id: { $in: absentIds },
+        instituteId,
+      })
+        .select("firstName lastName phone guardianPhone")
+        .lean()
+        .exec()) as any[];
+      for (const s of students) {
+        const sName = `${s.firstName || ""} ${s.lastName || ""}`.trim() || "Student";
+        const targetPhone = s.guardianPhone || s.phone;
+        if (!targetPhone) continue;
+        const msg =
+          `Namaste! 🙏\n\n` +
+          `*Absent Alert — ${instName}*\n` +
+          `Student *${sName}* (${batchName}) aaj *${input.date}* ko class mein *Absent* hai.\n\n` +
+          `Agar koi emergency ya leave hai toh please institute ko inform karein.`;
+        await triggerInstituteWhatsAppAlert({
+          instituteId: instIdStr,
+          ruleKey: "absentAlert",
+          phone: targetPhone,
+          message: msg,
+        });
+      }
+    })().catch(() => {});
+  }
 
   return getAttendanceByDate(ctx, input.batchId, input.date);
 }

@@ -11,6 +11,7 @@ import {
   LeadListQuery,
 } from "./validation";
 import { auditCreate, auditUpdate, auditDelete } from "./audit";
+import { triggerInstituteWhatsAppAlert } from "./whatsapp-alerts";
 
 // ── Public DTO ────────────────────────────────────────────────────────────────
 
@@ -144,6 +145,20 @@ export async function createLead(
     course: data.course,
     source: data.source,
   }).catch(() => {});
+
+  if (data.phone) {
+    const instName = ctx.institute?.name || "Institute";
+    const welcomeMsg =
+      `Namaste *${data.name}*! 🙏\n\n` +
+      `Thank you for enquiring at *${instName}*${data.course ? ` for *${data.course}*` : ""}.\n` +
+      `Hamari team jaldi hi aapse batch timings aur fee details share karegi!`;
+    void triggerInstituteWhatsAppAlert({
+      instituteId: ctx.institute._id.toString(),
+      ruleKey: "leadWelcomeAlert",
+      phone: data.phone,
+      message: welcomeMsg,
+    });
+  }
 
   return toPublicLead(lead as unknown as ILead, assigneeInfo);
 }

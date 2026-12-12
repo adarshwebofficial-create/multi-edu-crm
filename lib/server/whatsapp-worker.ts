@@ -120,3 +120,21 @@ export async function sendWhatsAppViaWorker(
     }
   );
 }
+
+export async function scheduleWhatsAppViaWorker(
+  instituteId: string,
+  phone: string,
+  message: string,
+  delayMinutes = 0,
+  delayDays = 0
+) {
+  return callWorker<{
+    success: boolean;
+    scheduled?: boolean;
+    messageId?: string | null;
+    sendAt?: string;
+  }>("/wa/schedule", {
+    method: "POST",
+    body: JSON.stringify({ instituteId, phone, message, delayMinutes, delayDays }),
+  });
+}

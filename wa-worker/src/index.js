@@ -19,6 +19,7 @@ app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
 let sessionManager = null;
+let scheduledCollection = null;
 
 // Public health check endpoint (used by Render & cron-job.org to keep server awake)
 app.get("/health", (_req, res) => {
@@ -88,6 +89,51 @@ app.post("/wa/send", async (req, res) => {
   }
 });
 
+// Send a WhatsApp message immediately OR schedule it after delayMinutes / delayDays
+app.post("/wa/schedule", async (req, res) => {
+  try {
+    const { instituteId, phone, message, delayMinutes = 0, delayDays = 0 } = req.body || {};
+    if (!instituteId || !phone || !message) {
+      return res
+        .status(400)
+        .json({ error: "instituteId, phone, and message are required" });
+    }
+
+    const mins = Math.max(0, Number(delayMinutes) || 0);
+    const days = Math.max(0, Number(delayDays) || 0);
+    const totalDelayMs = (days * 1440 + mins) * 60_000;
+
+    if (totalDelayMs <= 0) {
+      const result = await sessionManager.sendMessage(
+        String(instituteId),
+        String(phone),
+        String(message)
+      );
+      return res.json({ ...result, scheduled: false });
+    }
+
+    const sendAt = new Date(Date.now() + totalDelayMs);
+    const doc = {
+      instituteId: String(instituteId),
+      phone: String(phone),
+      message: String(message),
+      status: "pending",
+      sendAt,
+      createdAt: new Date(),
+    };
+    const inserted = await scheduledCollection.insertOne(doc);
+    return res.json({
+      success: true,
+      scheduled: true,
+      id: String(inserted.insertedId),
+      sendAt: sendAt.toISOString(),
+    });
+  } catch (err) {
+    console.error("[/wa/schedule]", err.message);
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Unlink / logout an institute's WhatsApp session
 app.post("/wa/disconnect", async (req, res) => {
   try {
@@ -112,7 +158,39 @@ async function bootstrap() {
   const authCollection = db.collection("wa_auth_states");
   await authCollection.createIndex({ instituteId: 1, key: 1 }, { unique: true });
 
+  scheduledCollection = db.collection("wa_scheduled_messages");
+  await scheduledCollection.createIndex({ status: 1, sendAt: 1 });
+
   sessionManager = new SessionManager(authCollection);
+
+  // Process due scheduled WhatsApp messages every 30 seconds
+  setInterval(async () => {
+    try {
+      const now = new Date();
+      const due = await scheduledCollection
+        .find({ status: "pending", sendAt: { $lte: now } })
+        .sort({ sendAt: 1 })
+        .limit(20)
+        .toArray();
+
+      for (const item of due) {
+        try {
+          await sessionManager.sendMessage(item.instituteId, item.phone, item.message);
+          await scheduledCollection.updateOne(
+            { _id: item._id },
+            { $set: { status: "sent", sentAt: new Date() } }
+          );
+        } catch (err) {
+          await scheduledCollection.updateOne(
+            { _id: item._id },
+            { $set: { status: "failed", error: err.message, failedAt: new Date() } }
+          );
+        }
+      }
+    } catch (err) {
+      console.error("[WA-Scheduler]", err.message);
+    }
+  }, 30_000);
 
   app.listen(PORT, () => {
     console.log(`[WA-Worker] Listening on port ${PORT}`);

@@ -51,6 +51,13 @@ export interface IInstitute extends Document {
    */
   subscriptionSelectedAt?: Date;
   storageUsedBytes?: number;
+  whatsappAlerts?: {
+    absentAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
+    resultAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
+    feeReceiptAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
+    feeOverdueAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
+    leadWelcomeAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -226,6 +233,33 @@ const InstituteSchema = new Schema<IInstitute>(
     },
     subscriptionSelectedAt: { type: Date },
     storageUsedBytes: { type: Number, default: 0, min: 0 },
+    whatsappAlerts: {
+      absentAlert: {
+        enabled: { type: Boolean, default: true },
+        delayMinutes: { type: Number, default: 0, min: 0, max: 1440 },
+        delayDays: { type: Number, default: 0, min: 0, max: 30 },
+      },
+      resultAlert: {
+        enabled: { type: Boolean, default: true },
+        delayMinutes: { type: Number, default: 0, min: 0, max: 1440 },
+        delayDays: { type: Number, default: 0, min: 0, max: 30 },
+      },
+      feeReceiptAlert: {
+        enabled: { type: Boolean, default: true },
+        delayMinutes: { type: Number, default: 0, min: 0, max: 1440 },
+        delayDays: { type: Number, default: 0, min: 0, max: 30 },
+      },
+      feeOverdueAlert: {
+        enabled: { type: Boolean, default: false },
+        delayMinutes: { type: Number, default: 0, min: 0, max: 1440 },
+        delayDays: { type: Number, default: 3, min: 0, max: 30 },
+      },
+      leadWelcomeAlert: {
+        enabled: { type: Boolean, default: false },
+        delayMinutes: { type: Number, default: 0, min: 0, max: 1440 },
+        delayDays: { type: Number, default: 0, min: 0, max: 30 },
+      },
+    },
   },
   {
     timestamps: INSTITUTE_SCHEMA_DEFAULTS.timestamps,

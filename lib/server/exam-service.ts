@@ -6,6 +6,7 @@ import { ApiError } from "./errors";
 import { logger } from "./logger";
 import { ensureMongoConnected } from "./db";
 import { ExamCreateInput, ExamMarksSubmitInput } from "./validation";
+import { triggerInstituteWhatsAppAlert } from "./whatsapp-alerts";
 
 export interface PublicExam {
   id: string;
@@ -232,6 +233,50 @@ export async function submitExamMarks(
 
   if (!updated) {
     throw ApiError.NotFound("Exam not found.");
+  }
+
+  // Fire-and-forget WhatsApp result alerts for students
+  if (formattedResults.length > 0) {
+    const instIdStr = ctx.institute._id.toString();
+    const instName = ctx.institute?.name || "Institute";
+    const examTitle = (exam as any).title || "Test";
+    const totalMarks = Number((exam as any).totalMarks || 100);
+    const passingMarks = Number((exam as any).passingMarks || 0);
+    void (async () => {
+      const studentIds = formattedResults.map((r) => r.studentId);
+      const students = (await StudentModel.find({
+        _id: { $in: studentIds },
+        instituteId: ctx.institute._id,
+      })
+        .select("_id firstName lastName phone guardianPhone")
+        .lean()
+        .exec()) as any[];
+      const studentMap = new Map(students.map((s) => [String(s._id), s]));
+
+      for (const r of formattedResults) {
+        const s = studentMap.get(String(r.studentId));
+        if (!s) continue;
+        const targetPhone = s.guardianPhone || s.phone;
+        if (!targetPhone) continue;
+        const sName = `${s.firstName || ""} ${s.lastName || ""}`.trim() || "Student";
+        const pct = totalMarks > 0 ? Math.round((r.marksObtained / totalMarks) * 100) : 0;
+        const statusText = r.isAbsent
+          ? "Absent"
+          : passingMarks > 0 && r.marksObtained < passingMarks
+          ? "Needs Improvement"
+          : "Passed";
+        const msg = r.isAbsent
+          ? `Namaste! 🙏\n\n*Test Result Update — ${instName}*\nStudent: *${sName}*\nTest: *${examTitle}*\nStatus: *Absent*\n\nPlease contact the institute for re-test details.`
+          : `Namaste! 🙏\n\n*Test Result Published — ${instName}*\nStudent: *${sName}*\nTest: *${examTitle}*\nMarks: *${r.marksObtained} / ${totalMarks}* (${pct}%)\nResult: *${statusText}*`;
+
+        await triggerInstituteWhatsAppAlert({
+          instituteId: instIdStr,
+          ruleKey: "resultAlert",
+          phone: targetPhone,
+          message: msg,
+        });
+      }
+    })().catch(() => {});
   }
 
   return getExam(ctx, examId);
