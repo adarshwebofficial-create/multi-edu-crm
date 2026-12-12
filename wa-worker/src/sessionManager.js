@@ -183,14 +183,26 @@ export class SessionManager {
     }
 
     const jid = `${phone}@s.whatsapp.net`;
+    let targetJid = jid;
 
-    // Verify number exists on WhatsApp before sending
-    const [check] = await entry.socket.onWhatsApp(jid);
-    if (!check || !check.exists) {
-      throw new Error(`Number +${phone} is not registered on WhatsApp`);
+    // Best-effort check if number exists on WhatsApp (skip if WhatsApp usync returns bad-request)
+    try {
+      const checks = await entry.socket.onWhatsApp(jid);
+      const check = Array.isArray(checks) ? checks[0] : null;
+      if (check && check.exists === false) {
+        throw new Error(`Number +${phone} is not registered on WhatsApp`);
+      }
+      if (check?.jid) {
+        targetJid = check.jid;
+      }
+    } catch (err) {
+      if (err?.message?.includes("not registered on WhatsApp")) {
+        throw err;
+      }
+      console.warn(`[WA] onWhatsApp check skipped for ${phone}:`, err?.message || err);
     }
 
-    const sent = await entry.socket.sendMessage(check.jid, { text: message });
+    const sent = await entry.socket.sendMessage(targetJid, { text: message });
     return {
       success: true,
       messageId: sent?.key?.id || null,
