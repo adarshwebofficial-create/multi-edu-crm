@@ -88,6 +88,19 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Check duplicate email only when email is provided
+      if (email) {
+        const emailExists = await StudentModel.findOne(
+          withInstituteScope(ctx, { email: email.toLowerCase() })
+        ).lean().exec();
+
+        if (emailExists) {
+          errors.push({ row: i + 1, message: `Email ${email} already exists.` });
+          skipped++;
+          continue;
+        }
+      }
+
       // Determine admission number: use provided or auto-generate
       let admissionNumber = providedAdmissionNumber;
       if (!admissionNumber) {
