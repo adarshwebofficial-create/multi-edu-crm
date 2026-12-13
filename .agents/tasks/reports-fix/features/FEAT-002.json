@@ -1,0 +1,53 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Premium UI redesign of the entire Reports page (app/(dashboard)/reports/page.tsx). Replace the current flat card grid and plain table views with a production-quality, Apple-inspired premium layout: animated KPI cards using the KpiCard component, Chart.js-powered bar/line charts using react-chartjs-2 for Revenue and Attendance, a category filter pill bar on the index, improved table rows with progress rings, and consistent use of the existing design system tokens. No new npm packages. FEAT-001 must be complete first (this FEAT depends on the correct data shapes from the fixed APIs).",
+  "status": "completed",
+  "steps": [
+    "Step 1 — Index page redesign: Replace the current 2-column card grid with a premium layout. Add a category filter pill bar above the grid (All / Finance / Academic / Marketing / Operations / Retention) using the .apple-segmented CSS class already in globals.css. Each report card becomes a taller glass card (.apple-card class) with: icon in a colored circle (using --chart-1 through --chart-6 per category), title, description, tag badge, and a 'View Report →' chevron that appears on hover. Use animate-slide-up + stagger-children for entry animation. Apply the .card CSS utility class from globals.css for the glassmorphism effect. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 2 — Report header upgrade: When a report is open, replace the plain back-button + title row with a full-width header card using the Card component from components/ui/card.tsx. Include: back button (ghost Button with PiArrowLeft icon), report icon in a 44px circle with category color, h1 title, description, tag Badge, and Export CSV button (secondary Button with PiDownload icon). This matches the premium header pattern used on the fees page and batches page. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 3 — Revenue Report UI: Add a Chart.js Line chart ABOVE the existing monthly table. Register ChartJS components inline (CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip) or reuse RevenueChart component from components/charts/RevenueChart.tsx. Feed it data.monthly mapped to { month, collected, pending } (pending=0 for now since we only track collections). The existing 3-KPI stat cards (Collected/Due/Rate) become KpiCard components from components/shared/KpiCard.tsx — pass isMonetary=true, prefix='₹' for monetary values, and appropriate changeDirection. Keep the existing monthly breakdown table below. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 4 — Fee Collection Summary UI: The 3 stat cards become KpiCard components. The defaulters table gets upgraded: each row shows a colored urgency dot (red >45d, amber 15-45d, green <15d), student name + admission number stacked, batch name, overdue amount in large font-mono, days overdue with colored badge. Add a summary ring chart: a doughnut chart (Chart.js Doughnut) showing paid/partial/overdue/unpaid proportions from statusBreakdown. Place chart on the right, defaulters table on the left in a 2-column grid on desktop. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 5 — Exam Performance Trends UI: Add an overview row of 3 KPI cards: Total Exams, Avg Pass Rate (computed from all exams), Highest Avg Score. Then keep the table but add a sparkline-style horizontal bar per row showing pass rate visually (a simple div with background gradient, width=passRate%). Color: green ≥80%, amber 50-79%, red <50%. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 6 — Attendance Compliance UI: Add a Chart.js Bar chart showing the last 30 days of attendance percentages as a bar chart. Bars colored green if ≥85%, amber if 75-84%, red if <75%. Below the chart show the existing daily table. Add 3 KPI cards above: Total Sessions, Average Attendance %, Days Below 75%. Register ChartJS Bar components: BarElement, CategoryScale, LinearScale, Tooltip. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 7 — Batch Profitability UI: Add 3 KPI cards: Total Batches, Total Enrolled, Total Revenue. Keep the table but add a mini utilization bar (already present in current code) with improved color coding. No chart needed here. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 8 — Lead Source ROI UI: Add 3 KPI cards: Total Leads, Enrolled Leads (from byStatus where status='enrolled'), Avg Conversion %. Keep the existing source breakdown table. No chart change needed. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 9 — Faculty Load Report UI: Add 3 KPI cards: Total Faculty, Total Batches Covered, Total Students Covered. Keep the existing table. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 10 — Dropout Risk Summary UI: The 3 existing stat cards (High Risk, Medium Risk, Total Monitored) become KpiCard components. The table rows get a risk indicator dot on the left. High risk rows get a subtle red background tint (bg-[var(--color-danger)]/[0.03]). File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 11 — Chart.js registration: Since chart.js is already installed and RevenueChart.tsx already registers Line chart components, the reports page needs to also register Bar and Doughnut. Do this at the top of page.tsx with a client-side dynamic import guard OR register them alongside the existing ChartJS.register call. Use 'use client' directive (already present). Import { Bar, Doughnut } from 'react-chartjs-2' and register { BarElement, ArcElement, DoughnutController } from 'chart.js'. File: app/(dashboard)/reports/page.tsx.",
+
+    "Step 12 — TypeScript safety: All `as any` casts in report view components should remain (the existing code already uses them). Ensure no new TypeScript errors: all new JSX elements use correct prop types. KpiCard accepts value: number — convert strings to Number() where needed. RevenueChart accepts data: Array<{month, revenue, collected?, pending?}> — pass data.monthly directly. File: app/(dashboard)/reports/page.tsx."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "Reports index page shows category filter pills and animated report cards with the .apple-card glassmorphism style",
+    "Revenue Report shows KpiCard components for Collected/Due/Rate and a Chart.js Line chart above the monthly table",
+    "Fee Collection Summary shows a Doughnut chart of status breakdown alongside the defaulters table",
+    "Attendance Compliance shows a Bar chart of last 30 days",
+    "All 8 report views show at least 3 KpiCard metric cards at the top",
+    "No page shows the old plain gray stat-box design for metric numbers",
+    "Every table row has the same visual weight as the existing fees page table",
+    "All text uses --color-ink / --color-ink-secondary / --color-ink-muted CSS vars (no hardcoded colors except for chart datasets)",
+    "The page loads without React hydration errors in the browser console"
+  ],
+  "verification": [
+    "npm run build — must pass with zero errors",
+    "Navigate to /reports — category filter pills visible, cards have glass effect and icons",
+    "Click Revenue Report — 3 KpiCards show, Line chart renders, monthly table shows",
+    "Click Fee Collection Summary — Doughnut chart visible, defaulters table shows with urgency dots",
+    "Click Attendance Compliance — Bar chart visible, daily table shows",
+    "All 8 reports open and close without JS errors in console"
+  ],
+  "blocked_reason": null,
+  "findings": "1. All 12 steps implemented in a full rewrite of app/(dashboard)/reports/page.tsx. 2. ChartJS Bar, BarElement, ArcElement, and Doughnut registered at module level alongside existing scales. 3. Category filter uses .apple-segmented / .apple-segmented-item / .apple-segmented-item-active CSS classes with client-side filter state. 4. Report index cards use .apple-card .apple-press with per-category icon circles colored via --chart-1..--chart-6 CSS vars and stagger-children animation. 5. Report header replaced with an apple-card containing back Button, icon circle, h1, tag Badge, and Export CSV Button. 6. RevenueReport: 3 KpiCards + RevenueChart (reusing existing component) + monthly table. TypeScript fix: monthly array is mapped to { month, revenue: number, collected?, pending? } to satisfy RevenueChart's non-optional revenue field. 7. FeeCollectionReport: 3 KpiCards + Doughnut chart (status breakdown) + defaulters table with urgency dots. 8. ExamPerfReport: 3 KpiCards + pass-rate progress bar per row. 9. AttendanceReport: 3 KpiCards + Bar chart (last 30 days, bars colored by threshold) + daily table. 10. BatchProfitReport, LeadROIReport, FacultyLoadReport, DropoutReport: each has 3 KpiCards + respective table with improved styling. 11. DropoutReport high-risk rows get a subtle rgba(255,59,48,0.03) row tint. 12. All KpiCard value props are typed as number; no string values passed. 13. npm run build passes with zero TypeScript errors (88 pages generated)."
+}
