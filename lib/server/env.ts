@@ -36,6 +36,9 @@ const serverEnvSchema = z.object({
   // Google OAuth — optional (feature is disabled when not set)
   GOOGLE_CLIENT_ID:     z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+
+  // Gemini AI — optional (used for AI photo import)
+  GEMINI_API_KEY: z.string().optional(),
 });
 
 type ServerEnv = z.infer<typeof serverEnvSchema>;

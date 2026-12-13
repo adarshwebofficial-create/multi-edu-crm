@@ -1,0 +1,31 @@
+{
+  "project_type": "Next.js 16 App Router multi-tenant SaaS (education CRM), TypeScript, Mongoose/MongoDB, Tailwind v4, shadcn-style UI",
+  "language": "TypeScript (strict)",
+  "build_system": "Next.js 16 with turbopack; build command is 'npm run build'; next.config.ts has reactStrictMode, serverActions bodySizeLimit 2mb, CSP headers. Windows host.",
+  "test_framework": "None — no test runner configured; verification is 'npm run build' completing without TypeScript errors",
+  "build_command": "cd c:/Users/Adarsh/Desktop/agency/multi-edu-crm/expecto-edu-crm && npm run build",
+  "test_command": "cd c:/Users/Adarsh/Desktop/agency/multi-edu-crm/expecto-edu-crm && npm run build",
+  "verification_instructions": "Run 'npm run build' from the workspace root. Build must complete with no TypeScript compilation errors and no missing module errors. The output should show 'Route (app)' entries for all new pages and API routes.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows host, bash shell. No new npm packages allowed. GEMINI_API_KEY is set in .env. next.config.ts CSP connect-src is 'self' only — the Gemini fetch happens server-side (API route), so this is not a problem. serverActions bodySizeLimit is 2mb; multipart file uploads go through API routes, not server actions.",
+  "contribution_requirements": "No new npm packages. All new API routes must use withApiHandler + requireAuthWithOnboarding. All DB queries must use withInstituteScope(ctx, filter). Admission numbers auto-generate only when not provided. File: app/api/import/students/route.ts must be enhanced (not replaced).",
+  "key_patterns": "Client pages are 'use client', fetch their data via /api/* with credentials:'include'. API routes use withApiHandler(async () => {...}) + requireAuthWithOnboarding(). Multi-tenant scoping uses withInstituteScope(ctx, filter) from lib/server/tenant.ts. UI uses Card/CardHeader from components/ui/card.tsx, Button from components/ui/button.tsx, Input from components/ui/input.tsx. Icons come from react-icons/pi (PiXxx pattern). Framer-motion used for AnimatePresence transitions. Sidebar nav items are defined in ALL_NAV_ITEMS array in components/shared/Sidebar.tsx; ROLE_NAV in lib/auth.tsx controls which roles see which routes; both must be updated together. Plan feature gates use hasPlanFeature() from lib/plans.ts.",
+  "relevant_files": [
+    "app/api/import/students/route.ts",
+    "app/(dashboard)/students/page.tsx",
+    "app/(dashboard)/fees/page.tsx",
+    "app/(dashboard)/reports/page.tsx",
+    "components/shared/Sidebar.tsx",
+    "components/shared/MobileNavSheet.tsx",
+    "lib/auth.tsx",
+    "lib/server/models.ts",
+    "lib/server/auth.ts",
+    "lib/server/tenant.ts",
+    "lib/server/errors.ts",
+    "components/ui/button.tsx",
+    "components/ui/card.tsx",
+    "components/ui/input.tsx",
+    "lib/plans.ts"
+  ],
+  "directory_structure": "app/(dashboard)/* — dashboard pages (all 'use client'); app/api/* — API routes (Node.js, server); lib/server/* — server-only services and models; components/shared/* — layout components (Sidebar, Topbar, MobileNavSheet); components/ui/* — primitive UI components; hooks/* — SWR/data hooks"
+}

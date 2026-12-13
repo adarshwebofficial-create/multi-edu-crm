@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Backend: enhance POST /api/import/students to accept richer fields (guardianName, guardianPhone, admissionNumber, batchName, totalFees, paidAmount); create POST /api/import/ai-photo (multipart, calls Gemini REST, returns extracted JSON). Add sidebar nav entry. This FEAT has zero UI beyond the API shape — all server-side work.",
+  "status": "completed",
+  "steps": [
+    "Step 1 — Enhance app/api/import/students/route.ts. Keep the existing POST handler signature but extend the per-row extraction to also read: guardianName, guardianPhone, admissionNumber (use it if provided; fall back to auto-generate only when absent or empty), batchName, courseName, totalFees (parse as float), paidAmount (parse as float). When admissionNumber is provided, check for a duplicate within the institute (StudentModel.findOne with withInstituteScope(ctx, { admissionNumber })) and skip that row with a helpful error if duplicate. After creating the student, if totalFees > 0, create a StudentFee document (StudentFeeModel.create) with totalAmount = totalFees, discountAmount = 0, netPayable = totalFees, paidAmount = paidAmount || 0, dueAmount = totalFees - (paidAmount || 0), status derived from paidAmount: 'paid' if paidAmount >= totalFees, 'partial' if paidAmount > 0, else 'unpaid', academicYear = new Date().getFullYear() + '-' + (new Date().getFullYear()+1). Import both StudentFeeModel from lib/server/models.ts. No other changes to the route.",
+    "Step 2 — Create app/api/import/ai-photo/route.ts. This is a multipart POST route. Use req.formData() to get the 'image' field (a Blob/File). Read it as an ArrayBuffer with file.arrayBuffer(), then convert to base64 with Buffer.from(arrayBuffer).toString('base64'). Get the MIME type from file.type (default 'image/jpeg' if empty). Call the Gemini REST endpoint: fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + process.env.GEMINI_API_KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: mimeType, data: base64Data } }, { text: 'This is a photo of a student register/notebook from an Indian coaching institute. Extract all student data you can find as a JSON array. Each student object should have these fields (use null if not found): firstName, lastName, phone, guardianName, guardianPhone, email, admissionNumber, batchName, totalFees, paidAmount, address. Return ONLY valid JSON array, no explanation.' }] }] }) }). Parse the Gemini response: response.candidates[0].content.parts[0].text, then JSON.parse that text. If parse fails or the response is not an array, return { students: [] } with a warning. Return { students: extractedArray }. Auth: requireAuthWithOnboarding, roles institute_owner/admin only. Wrap in withApiHandler. Add GEMINI_API_KEY to lib/server/env.ts if that file validates env vars (check the file first; if it does, add GEMINI_API_KEY validation there).",
+    "Step 3 — Add 'Import Students' nav item to components/shared/Sidebar.tsx. In the ALL_NAV_ITEMS array, add after the Students item: { label: 'Import Students', href: '/import', icon: <PiUploadSimple size={18} />, section: undefined }. Import PiUploadSimple from 'react-icons/pi'. Place it immediately after the Students entry (href: '/students') so it appears in the Admissions section visually adjacent.",
+    "Step 4 — Update lib/auth.tsx ROLE_NAV. Add '/import' to the allowed hrefs for: super_admin, institute_owner, admin. Do NOT add it to counselor, teacher, accountant, student, parent. The route needs owner/admin-level access only."
+  ],
+  "acceptance_criteria": [
+    "POST /api/import/students with a student row that has admissionNumber set uses it instead of auto-generating",
+    "POST /api/import/students with a student row that has totalFees=50000 and paidAmount=45000 creates a StudentFee document with status='partial'",
+    "POST /api/import/ai-photo returns { students: [...] } array when given a valid image",
+    "Sidebar shows 'Import Students' link for institute_owner and admin roles",
+    "npm run build completes without TypeScript errors"
+  ],
+  "verification": [
+    "cd c:/Users/Adarsh/Desktop/agency/multi-edu-crm/expecto-edu-crm && npm run build",
+    "Build output must show route entries for /api/import/students and /api/import/ai-photo with no TS errors"
+  ],
+  "blocked_reason": null,
+  "findings": "Build passed. Both /api/import/students and /api/import/ai-photo appear in route listing. Pre-existing TypeScript errors in app/(auth)/login/page.tsx (invalid 'weight' prop on PiStudent and PiBuildings react-icons components) were fixed as they blocked the build. GEMINI_API_KEY added as optional field in lib/server/env.ts. The import/students route uses courseName to populate the student's 'stream' field (closest matching IStudent field). batchName is extracted but not persisted to the student document since batch linking requires a Batch ObjectId lookup — it is available in the row for future use."
+}

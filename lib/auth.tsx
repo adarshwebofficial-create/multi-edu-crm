@@ -88,9 +88,9 @@ interface AuthContextType {
 // "owner" is NOT a valid role — use "institute_owner" instead.
 // "branch_admin" is NOT implemented — see product decision in PHASE-1-CODEBASE-AUDIT.md.
 export const ROLE_NAV: Record<UserRole, string[]> = {
-  super_admin:     ["/dashboard", "/followups", "/leads", "/students", "/batches", "/courses", "/fees", "/attendance", "/exams", "/results", "/materials", "/faculty", "/announcements", "/communication", "/reports", "/settings"],
-  institute_owner: ["/dashboard", "/followups", "/leads", "/students", "/batches", "/courses", "/fees", "/attendance", "/exams", "/results", "/materials", "/faculty", "/announcements", "/communication", "/reports", "/settings"],
-  admin:           ["/dashboard", "/followups", "/leads", "/students", "/batches", "/courses", "/fees", "/attendance", "/exams", "/results", "/materials", "/faculty", "/announcements", "/communication", "/reports", "/settings"],
+  super_admin:     ["/dashboard", "/followups", "/leads", "/students", "/import", "/batches", "/courses", "/fees", "/attendance", "/exams", "/results", "/materials", "/faculty", "/announcements", "/communication", "/reports", "/settings"],
+  institute_owner: ["/dashboard", "/followups", "/leads", "/students", "/import", "/batches", "/courses", "/fees", "/attendance", "/exams", "/results", "/materials", "/faculty", "/announcements", "/communication", "/reports", "/settings"],
+  admin:           ["/dashboard", "/followups", "/leads", "/students", "/import", "/batches", "/courses", "/fees", "/attendance", "/exams", "/results", "/materials", "/faculty", "/announcements", "/communication", "/reports", "/settings"],
   counselor:       ["/dashboard", "/followups", "/leads", "/students"],
   teacher:         ["/dashboard", "/students", "/batches", "/courses", "/attendance", "/exams", "/results", "/materials"],
   accountant:      ["/dashboard", "/fees", "/reports"],

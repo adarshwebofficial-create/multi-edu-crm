@@ -1,0 +1,7 @@
+{
+  "task_id": "task-import-wizard",
+  "task_description": "Build a complete Data Import system for coaching institute owners to migrate existing student data into the CRM. Four methods: CSV wizard (P1), sample template download (P2), WhatsApp group export parse (P3), AI photo import via Gemini REST (P4). Enhance existing POST /api/import/students route and add new POST /api/import/ai-photo route. Add Import Students nav link to sidebar.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

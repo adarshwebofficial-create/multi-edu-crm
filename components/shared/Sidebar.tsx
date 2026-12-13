@@ -11,7 +11,7 @@ import {
   PiCurrencyInr, PiCheckSquare, PiExam, PiChalkboardTeacher,
   PiChatTeardropDots, PiChartLine, PiGearSix, PiCaretLeft,
   PiCaretRight, PiSignOut, PiBook, PiChartBar,
-  PiMegaphone, PiClockCountdown, PiLockKey,
+  PiMegaphone, PiClockCountdown, PiLockKey, PiUploadSimple,
 } from "react-icons/pi";
 import { BrandLogo } from "./BrandLogo";
 
@@ -30,6 +30,7 @@ export const ALL_NAV_ITEMS: NavItem[] = [
   { label: "Follow-ups",        href: "/followups",     icon: <PiClockCountdown size={18} />,  section: "Admissions" },
   { label: "Leads",             href: "/leads",         icon: <PiUsers size={18} /> },
   { label: "Students",          href: "/students",      icon: <PiStudent size={18} /> },
+  { label: "Import Students",   href: "/import",        icon: <PiUploadSimple size={18} /> },
   { label: "Batches",           href: "/batches",       icon: <PiCalendarBlank size={18} /> },
   { label: "Courses",           href: "/courses",       icon: <PiBook size={18} /> },
   { label: "Fees",              href: "/fees",          icon: <PiCurrencyInr size={18} />,       section: "Academic" },

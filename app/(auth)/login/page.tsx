@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth, landingRouteFor } from "@/lib/auth";
-import { PiEye, PiEyeSlash, PiArrowRight, PiArrowLeft } from "react-icons/pi";
+import { PiEye, PiEyeSlash, PiArrowRight, PiArrowLeft, PiStudent, PiBuildings } from "react-icons/pi";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { LoginArtShowcase } from "@/components/ui/hand-drawn/LoginArtShowcase";
 
@@ -245,21 +245,37 @@ export default function LoginPage() {
 
               {formContent}
 
-              <div className="mt-5 pt-4 border-t border-[var(--color-hairline)] space-y-2 text-center text-[13px]">
-                <div>
-                  <a
-                    href="/register/student"
-                    className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-[var(--radius-sm)] bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7] font-heading font-600 transition-colors"
-                  >
-                    Are you a Student? Register for Coaching →
-                  </a>
-                </div>
-                <p className="text-[var(--color-ink-muted)]">
-                  Coaching Owner?{" "}
-                  <a href="/signup" className="text-[#007AFF] hover:underline font-heading font-600">
-                    Register Institute →
-                  </a>
-                </p>
+              {/* ── CTA Footer — Mobile ── */}
+              <div className="mt-5 pt-4 border-t border-[var(--color-hairline)] space-y-2">
+                {/* Student CTA */}
+                <a
+                  href="/register/student"
+                  className="group flex items-center gap-2.5 w-full px-3 py-2.5 rounded-[12px] bg-gradient-to-r from-[#F0FDF4] to-[#DCFCE7] hover:shadow-[0_4px_14px_rgba(74,222,128,0.2)] active:scale-[0.98] transition-all duration-200"
+                >
+                  <span className="flex-shrink-0 w-7 h-7 rounded-[8px] bg-[#DCFCE7] flex items-center justify-center text-[#15803D]">
+                    <PiStudent size={16} />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-heading font-700 text-[12px] text-[#15803D] leading-none">I'm a Student</p>
+                    <p className="text-[11px] text-[#166534]/60 mt-0.5 leading-none">Register for Coaching</p>
+                  </div>
+                  <svg className="text-[#4ADE80] flex-shrink-0 group-hover:translate-x-0.5 transition-transform" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+
+                {/* Owner CTA */}
+                <a
+                  href="/signup"
+                  className="group flex items-center gap-2.5 w-full px-3 py-2.5 rounded-[12px] bg-gradient-to-r from-[#EFF6FF] to-[#DBEAFE] hover:shadow-[0_4px_14px_rgba(96,165,250,0.2)] active:scale-[0.98] transition-all duration-200"
+                >
+                  <span className="flex-shrink-0 w-7 h-7 rounded-[8px] bg-[#DBEAFE] flex items-center justify-center text-[#1D4ED8]">
+                    <PiBuildings size={16} />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-heading font-700 text-[12px] text-[#1D4ED8] leading-none">I'm an Owner</p>
+                    <p className="text-[11px] text-[#1E40AF]/60 mt-0.5 leading-none">Register your Institute</p>
+                  </div>
+                  <svg className="text-[#60A5FA] flex-shrink-0 group-hover:translate-x-0.5 transition-transform" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
               </div>
             </div>
 
@@ -288,21 +304,40 @@ export default function LoginPage() {
 
               {formContent}
 
-              <div className="mt-6 pt-5 border-t border-[var(--color-hairline)] space-y-2.5 text-center">
-                <div>
+              {/* ── CTA Footer — Desktop ── */}
+              <div className="mt-6 pt-5 border-t border-[var(--color-hairline)]">
+                <p className="text-[11px] font-heading font-600 uppercase tracking-widest text-[var(--color-ink-muted)] text-center mb-3">New here?</p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {/* Student card */}
                   <a
                     href="/register/student"
-                    className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-[var(--radius-md)] bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7] font-heading font-600 text-[14px] transition-colors shadow-xs"
+                    className="group flex items-center gap-2.5 px-3 py-2.5 rounded-[12px] bg-gradient-to-r from-[#F0FDF4] to-[#DCFCE7] hover:shadow-[0_4px_14px_rgba(74,222,128,0.2)] active:scale-[0.97] transition-all duration-200"
                   >
-                    Are you a Student? Register for your Coaching →
+                    <span className="flex-shrink-0 w-7 h-7 rounded-[8px] bg-[#DCFCE7] flex items-center justify-center text-[#15803D]">
+                      <PiStudent size={16} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-heading font-700 text-[12px] text-[#15803D] leading-none">I'm a Student</p>
+                      <p className="text-[11px] text-[#166534]/60 mt-0.5 leading-none">Register for Coaching</p>
+                    </div>
+                    <svg className="ml-auto text-[#4ADE80] flex-shrink-0 group-hover:translate-x-0.5 transition-transform" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </a>
+
+                  {/* Owner card */}
+                  <a
+                    href="/signup"
+                    className="group flex items-center gap-2.5 px-3 py-2.5 rounded-[12px] bg-gradient-to-r from-[#EFF6FF] to-[#DBEAFE] hover:shadow-[0_4px_14px_rgba(96,165,250,0.2)] active:scale-[0.97] transition-all duration-200"
+                  >
+                    <span className="flex-shrink-0 w-7 h-7 rounded-[8px] bg-[#DBEAFE] flex items-center justify-center text-[#1D4ED8]">
+                      <PiBuildings size={16} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-heading font-700 text-[12px] text-[#1D4ED8] leading-none">I'm an Owner</p>
+                      <p className="text-[11px] text-[#1E40AF]/60 mt-0.5 leading-none">Register your Institute</p>
+                    </div>
+                    <svg className="ml-auto text-[#60A5FA] flex-shrink-0 group-hover:translate-x-0.5 transition-transform" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                   </a>
                 </div>
-                <p className="text-[13px] text-[var(--color-ink-muted)]">
-                  Coaching Owner?{" "}
-                  <a href="/signup" className="text-[#007AFF] hover:underline font-heading font-600">
-                    Register your Institute →
-                  </a>
-                </p>
               </div>
             </div>
 
