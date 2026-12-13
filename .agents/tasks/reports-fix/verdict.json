@@ -1,0 +1,7 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    "Lead ROI enrolled count is always 0: getLeadConversionReport returns bySource as a flat {source, count}[] array with no nested byStatus per source, but LeadROIReport reads s.byStatus on each source entry (always undefined). Fix: compute enrolledLeads from the top-level data.byStatus array — r?.byStatus?.find(s => s.status === 'enrolled')?.count ?? 0 — instead of iterating bySource."
+  ],
+  "reviewDoc": ".agents/tasks/reports-fix/2026-12-13-085210-review.md"
+}
