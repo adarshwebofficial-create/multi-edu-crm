@@ -1,0 +1,7 @@
+{
+  "task_id": "task-student-onboarding",
+  "task_description": "Implement complete student import onboarding: mandatory email-or-phone validation, auto User+Membership creation on import, Google OAuth connect for imported students (welcome screen), WhatsApp welcome notification on import, and super-admin visibility fix for imported students.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}
