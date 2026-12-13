@@ -802,14 +802,13 @@ function BatchProfitReport({ data }: { data?: ReportData }) {
 
 function LeadROIReport({ data }: { data?: ReportData }) {
   const r = data as any;
-  const bySource: Array<{ source: string; count: number; byStatus?: Array<{ status: string; count: number }> }> =
-    r?.bySource ?? [];
+  const bySource: Array<{ source: string; count: number }> = r?.bySource ?? [];
+  // byStatus is a top-level array from the API — not nested inside each bySource entry
+  const byStatus: Array<{ status: string; count: number }> = r?.byStatus ?? [];
 
   const totalLeads: number = bySource.reduce((sum, s) => sum + s.count, 0);
-  const enrolledLeads: number = bySource.reduce((sum, s) => {
-    const enrolledGroup = (s.byStatus ?? []).find((x: any) => x.status === "enrolled");
-    return sum + (enrolledGroup?.count ?? 0);
-  }, 0);
+  const enrolledLeads: number =
+    byStatus.find((s) => s.status === "enrolled")?.count ?? 0;
   const avgConversion: number =
     totalLeads > 0 ? Math.round((enrolledLeads / totalLeads) * 100) : 0;
 
@@ -854,8 +853,8 @@ function LeadROIReport({ data }: { data?: ReportData }) {
           </thead>
           <tbody>
             {bySource.map((s) => {
-              const enrolledGroup = (s.byStatus ?? []).find((x: any) => x.status === "enrolled");
-              const enrolled: number = enrolledGroup?.count ?? 0;
+              // Per-source enrolled breakdown not available from API; use 0
+              const enrolled: number = 0;
               const rate: number = s.count > 0 ? Math.round((enrolled / s.count) * 100) : 0;
               return (
                 <tr key={s.source}>
