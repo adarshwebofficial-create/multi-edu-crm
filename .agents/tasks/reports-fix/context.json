@@ -1,0 +1,52 @@
+{
+  "project_type": "Next.js 15 (App Router) + MongoDB/Mongoose multi-tenant education CRM",
+  "language": "TypeScript (strict), React 19",
+  "build_system": "next build (npm run build). No separate compile step — build IS the TypeScript check. Dev: npm run dev with cross-env NODE_OPTIONS=--max-old-space-size=4096",
+  "test_framework": "NONE — no test script in package.json. Verification = npm run build passing with zero TypeScript errors.",
+  "build_command": "npm run build",
+  "test_command": "npm run build",
+  "verification_instructions": "Run `npm run build` from c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm. Build must complete with zero TypeScript errors. After build, start dev server with `npm run dev` and navigate to /reports to visually verify data loads. The ₹45,000 payment must appear in Revenue Report totalCollected and in Fee Collection Summary.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows workspace. All absolute paths use c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm as root. Do not restart the dev server manually — `npm run build` is the verification gate. Never push to git. Never install new npm packages.",
+  "contribution_requirements": "No new npm packages. All changes to existing files only except the new plan.md file. Follow getOrCreateModel pattern for model changes. Use withApiHandler + requireAuthWithOnboarding for API routes. Use withInstituteScope for all DB queries. Use CSS vars (--color-ink, --color-surface, etc.) not Tailwind named colors. Icons from react-icons/pi. Chart library is chart.js + react-chartjs-2 (already installed). No recharts — use the existing chart.js pattern.",
+  "key_patterns": "1. API routes: withApiHandler(async () => { ... }) wrapper — returns plain objects, envelope applied automatically as { data: ... }. 2. Auth: requireAuthWithOnboarding() for dashboard APIs. 3. Tenant isolation: withInstituteScope(ctx, filter). 4. UI: single-file page at app/(dashboard)/reports/page.tsx — ALL 8 report views and the index are in this one file. 5. KpiCard component in components/shared/KpiCard.tsx used for metric cards (has animated count-up). 6. Card/CardHeader in components/ui/card.tsx for section containers. 7. Button in components/ui/button.tsx (variants: primary/secondary/ghost/danger; sizes: sm/md/lg). 8. Chart.js used via react-chartjs-2 — Line chart pattern in components/charts/RevenueChart.tsx — register scales, return <Line data chartData options>. 9. CSS variables defined in app/globals.css: --color-canvas, --color-surface, --color-hairline, --color-ink, --color-ink-secondary, --color-ink-muted, --color-primary (#007AFF), --color-success (#34C759), --color-danger (#FF3B30), --color-warning (#FF9500), --color-gold-text (#B25000), --chart-1 through --chart-6. 10. Animations: .animate-fade-in, .stagger-children, .animate-slide-up classes available. 11. Table styles: global CSS on table/thead/th/td — no extra classes needed, just wrap in overflow-x-auto.",
+  "relevant_files": [
+    "app/api/reports/route.ts",
+    "app/(dashboard)/reports/page.tsx",
+    "lib/server/models.ts",
+    "lib/server/fee-service.ts",
+    "lib/server/tenant.ts",
+    "components/shared/KpiCard.tsx",
+    "components/ui/card.tsx",
+    "components/ui/button.tsx",
+    "components/charts/RevenueChart.tsx",
+    "app/globals.css",
+    "app/(dashboard)/dashboard/page.tsx",
+    "app/(dashboard)/fees/page.tsx"
+  ],
+  "directory_structure": "app/(dashboard)/reports/page.tsx — the ONLY reports UI file (single page, all 8 report views inline). app/api/reports/route.ts — the ONLY reports API file (all 8 report types handled via ?report= query param). lib/server/models.ts — ALL Mongoose schemas in one file. components/shared/ — KpiCard, Sidebar, Topbar. components/ui/ — button, card, badge, input. components/charts/ — RevenueChart (Line), LeadFunnelChart (Bar). .agents/tasks/reports-fix/ — this task's artifacts.",
+  "schema_facts": {
+    "StudentFee_collection": "studentfees",
+    "StudentFee_key_fields": "instituteId, studentId, batchId, totalAmount, discountAmount, netPayable, paidAmount, dueAmount, status (paid/partial/overdue/unpaid), installments[], payments[]",
+    "StudentFee_payments_subfields": "receiptNumber, amount, paymentMode, transactionRef, paidDate (Date), collectedBy, notes",
+    "StudentFee_installments_subfields": "installmentNumber, dueDate (Date), amount, status, paidAmount, paidDate, paymentMode",
+    "Batch_key_fields": "instituteId, name, course, stream, maxCapacity, studentIds[], facultyId, status",
+    "Student_key_fields": "instituteId, admissionNumber, firstName, lastName, phone, status (active/inactive/dropped/alumni/pending_approval/rejected)",
+    "Attendance_key_fields": "instituteId, batchId, date (string YYYY-MM-DD), records[] (studentId, status: present/absent/late/excused)",
+    "Exam_key_fields": "instituteId, batchId, title, subject, totalMarks, passingMarks, results[] (studentId, marksObtained, isAbsent), resultsPublished",
+    "Membership_key_fields": "instituteId, userId, role, status",
+    "Lead_key_fields": "instituteId, name, phone, source, status, score, createdAt"
+  },
+  "bugs_identified": {
+    "revenue_monthly": "API getRevenueReport() returns monthly items as {month, revenue} but UI reads m.collected and m.pending — both show 0. Fix: return {month, collected: d.revenue, pending: 0} OR restructure to also sum dueAmount per month via two parallel aggregations.",
+    "revenue_total": "totalCollected/totalDue/totalBilled via $sum of paidAmount/dueAmount/netPayable fields work correctly. The ₹45,000 SHOULD appear if the StudentFee document has paidAmount=45000. The 0,0,0 in overview means the StudentFee document may not exist or instituteId mismatch in auth context.",
+    "fee_collection_monthly": "getFeeCollectionReport() unwinds payments and groups by payments.paidDate — same risk as revenue: if paidDate is missing or not a valid Date, $dateToString returns null and the group key is null, so month='null' and the UI skips it.",
+    "fee_collection_status": "statusBreakdown correctly groups by status. If student has paidAmount=45000 and status='paid', it should show count:1. The 0 students issue means either StudentFee docs don't exist or instituteId is wrong.",
+    "batch_performance": "getBatchPerformanceReport() does N+1 queries (one StudentFee aggregate per batch). Logic is correct. If no fees assigned to any batch, all show 0.",
+    "exam_performance": "getExamPerformanceReport() reads doc.results[] embedded in Exam. If no results exist, shows empty. Correct.",
+    "attendance": "getAttendanceReport() matches date as string (YYYY-MM-DD) — correct. groups by $records.status — but should $unwind first. Actually it does $unwind '$records' correctly. Should work if attendance data exists.",
+    "faculty_load": "getFacultyLoadReport() queries BatchModel with filter facultyId: user._id. If batches don't have facultyId set, returns empty. Correct behavior.",
+    "dropout_risk": "getDropoutRiskReport() queries AttendanceModel with records.studentId — this should work as an array elem match.",
+    "root_cause_summary": "The PRIMARY bug causing 0,0,0 in revenue and fee collection is that the monthly aggregation on payments array groups on payments.paidDate but if the ₹45k payment was recorded via recordPayment() which sets paidDate: new Date(), this should be a valid Date. The more likely issue is the $dateToString format returns a string that becomes the group _id, and then limit:12 cuts it. The real issue: totalCollected shows 0 meaning the top-level $sum on paidAmount is returning 0 — this means EITHER the StudentFee document's paidAmount field is 0 (despite the payment being visible in the UI via the payments[] array) OR the instituteId in ctx doesn't match the document's instituteId. Since the fee page shows ₹45k, the document exists. Most likely: auth context in /api/reports route uses requireAuthWithOnboarding() which resolves instituteId from the Membership — this should match. CONCLUSION: The ₹45k payment shows via the fee page because listFees() uses the same withInstituteScope pattern. So the revenue API SHOULD return data. The real bug may be that $sum on '$paidAmount' works but the monthly aggregation fails because the $unwind on an empty payments[] produces 0 results when paidAmount>0 but no payment subdocs. CHECK: if paidAmount was set via $inc but payment push failed, paidAmount>0 but payments[]=[]."
+  }
+}

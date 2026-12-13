@@ -1,0 +1,7 @@
+{
+  "task_id": "task-reports-fix",
+  "task_description": "Fix all 8 broken report API aggregation pipelines and redesign the Reports UI page to premium, Apple-inspired production quality in the existing Next.js education CRM.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}
