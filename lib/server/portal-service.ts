@@ -81,6 +81,7 @@ export async function getPortalMe(ctx: AuthenticatedContext) {
       phone: student.phone,
       email: student.email || ctx.user.email,
       photoUrl: student.photoUrl || student.avatar || student.avatarUrl || null,
+      importedAccount: !!(student.importedAccount),
       documents: (student.documents || []).map((d: any) => ({
         id: d.id || String(d._id),
         title: d.title || d.name || "Document",

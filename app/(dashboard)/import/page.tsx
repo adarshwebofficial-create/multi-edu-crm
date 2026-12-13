@@ -136,7 +136,7 @@ function CsvImportTab() {
 
       const errors: string[] = [];
       if (!row.firstName?.trim()) errors.push("First Name is required");
-      if (!row.phone?.trim()) errors.push("Phone is required");
+      if (!row.phone?.trim() && !row.email?.trim()) errors.push("Email ya phone number zaroori hai");
 
       return { ...row, _rawIndex: idx, _errors: errors };
     });
@@ -173,7 +173,7 @@ function CsvImportTab() {
         // Re-validate
         const errors: string[] = [];
         if (!updated.firstName?.trim()) errors.push("First Name is required");
-        if (!updated.phone?.trim()) errors.push("Phone is required");
+        if (!updated.phone?.trim() && !updated.email?.trim()) errors.push("Email ya phone number zaroori hai");
         return { ...updated, _errors: errors };
       })
     );
@@ -1027,6 +1027,14 @@ function phoneStatus(phone: string | undefined | null): "valid" | "missing" | "i
   return "invalid";
 }
 
+function rowStatus(row: ImportStudentRow): "ok" | "phone_only_warn" | "missing_both" {
+  const hasPhone = !!(row.phone?.trim());
+  const hasEmail = !!(row.email?.trim());
+  if (hasPhone) return "ok";
+  if (!hasPhone && hasEmail) return "phone_only_warn";
+  return "missing_both";
+}
+
 function AiPhotoImportTab() {
   const [phase, setPhase] = useState<AiPhaseState>("upload");
   const [isDragging, setIsDragging] = useState(false);
@@ -1137,7 +1145,7 @@ function AiPhotoImportTab() {
   async function handleImport() {
     const toImport = includeIncomplete
       ? rows
-      : rows.filter((r) => phoneStatus(r.phone) === "valid");
+      : rows.filter((r) => r.phone?.trim() || r.email?.trim());
     if (toImport.length === 0) return;
     setImporting(true);
     setError(null);
@@ -1183,12 +1191,10 @@ function AiPhotoImportTab() {
     })
   );
 
-  const validCount = rows.filter((r) => phoneStatus(r.phone) === "valid").length;
-  const warningCount = rows.filter((r) => {
-    const s = phoneStatus(r.phone);
-    return s === "missing" || s === "invalid";
-  }).length;
-  const importCount = includeIncomplete ? rows.length : validCount;
+  const validCount = rows.filter((r) => rowStatus(r) === "ok").length;
+  const missingBothCount = rows.filter((r) => rowStatus(r) === "missing_both").length;
+  const warningCount = missingBothCount;
+  const importCount = includeIncomplete ? rows.length : rows.filter((r) => r.phone?.trim() || r.email?.trim()).length;
 
   // ── Upload Phase ──────────────────────────────────────────────────────────
   if (phase === "upload" || phase === "loading") {
@@ -1423,11 +1429,12 @@ function AiPhotoImportTab() {
               <tbody>
                 {rows.map((row) => {
                   const ps = phoneStatus(row.phone);
+                  const rs = rowStatus(row);
                   const rowCls =
-                    ps === "missing"
-                      ? "bg-yellow-50 border-l-2 border-yellow-400"
-                      : ps === "invalid"
+                    rs === "missing_both"
                       ? "bg-red-50 border-l-2 border-red-400"
+                      : rs === "phone_only_warn"
+                      ? "bg-yellow-50 border-l-2 border-yellow-400"
                       : "hover:bg-gray-50";
                   return (
                     <tr key={row._id} className={cls("border-b border-black/[0.04] last:border-0 transition-colors", rowCls)}>
@@ -1526,7 +1533,7 @@ function AiPhotoImportTab() {
               {warningCount > 0 && (
                 <span className="flex items-center gap-1.5 text-sm font-600 text-[#B45309]">
                   <PiWarning size={15} />
-                  {warningCount} have warnings
+                  {warningCount} row{warningCount !== 1 ? "s" : ""} missing both email &amp; phone
                 </span>
               )}
             </div>
@@ -1539,7 +1546,7 @@ function AiPhotoImportTab() {
                     onChange={(e) => setIncludeIncomplete(e.target.checked)}
                     className="w-3.5 h-3.5 accent-[#007AFF]"
                   />
-                  Include incomplete rows (missing phone)
+                  Include rows with neither email nor phone
                 </label>
               )}
               <Button

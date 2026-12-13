@@ -12,6 +12,7 @@ export default function PortalOverviewPage() {
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -22,8 +23,15 @@ export default function PortalOverviewPage() {
         ]);
         const meJson = await meRes.json();
         const resJson = await resultsRes.json();
-        if (meJson.success) setMe(meJson.data);
-        else setError(meJson.error?.message || "Failed to load");
+        if (meJson.success) {
+          setMe(meJson.data);
+          if (meJson.data?.student?.importedAccount) {
+            const key = "wb_dismissed_" + meJson.data.student.id;
+            if (!localStorage.getItem(key)) setShowWelcomeBanner(true);
+          }
+        } else {
+          setError(meJson.error?.message || "Failed to load");
+        }
         if (resJson.success) setResults(resJson.data || []);
       } catch (e: any) {
         setError(e.message);
@@ -62,6 +70,25 @@ export default function PortalOverviewPage() {
           })}
         </p>
       </div>
+
+      {/* Welcome banner for imported accounts */}
+      {showWelcomeBanner && (
+        <div className="bg-[#007AFF]/10 border border-[#007AFF]/20 rounded-[14px] p-4 flex items-start justify-between gap-4">
+          <p className="text-sm text-[var(--color-ink)]">
+            <span className="font-heading font-700">Welcome to {me.student.instituteName || "your coaching"}!</span>{" "}
+            Aapka account institute ne set up kiya hai. Ab aap apna portal dekh sakte hain.
+          </p>
+          <button
+            onClick={() => {
+              localStorage.setItem("wb_dismissed_" + me.student.id, "1");
+              setShowWelcomeBanner(false);
+            }}
+            className="flex-shrink-0 text-xs font-heading font-600 text-[#007AFF] hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Quick stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
