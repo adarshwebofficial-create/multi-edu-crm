@@ -21,6 +21,7 @@ import {
   PiArrowLeft,
   PiCheck,
   PiX,
+  PiTrash,
 } from "react-icons/pi";
 import { parseCSV, detectColumnMapping } from "./csv-parser";
 import type { ImportStudentRow, ColumnMapping, ImportResult } from "./types";
@@ -990,31 +991,106 @@ function WhatsAppImportTab() {
 // ═══════════════════════════════════════════════════════════════════════════════
 //  AI Photo Import Tab
 // ═══════════════════════════════════════════════════════════════════════════════
+type AiStudentRow = { _id: string } & ImportStudentRow;
+type AiPhaseState = "upload" | "loading" | "review" | "done";
+
+const LOADING_MESSAGES = [
+  "Analyzing image...",
+  "Detecting student rows...",
+  "Extracting names and numbers...",
+  "Organizing data...",
+];
+
+const AI_REVIEW_COLUMNS: Array<{
+  key: keyof ImportStudentRow;
+  label: string;
+  minW: string;
+}> = [
+  { key: "guardianName", label: "Guardian", minW: "100px" },
+  { key: "guardianPhone", label: "Guardian Phone", minW: "110px" },
+  { key: "admissionNumber", label: "Admission No", minW: "90px" },
+  { key: "batchName", label: "Batch", minW: "80px" },
+  { key: "totalFees", label: "Total Fees", minW: "80px" },
+  { key: "paidAmount", label: "Paid", minW: "70px" },
+  { key: "dueAmount", label: "Due", minW: "70px" },
+  { key: "address", label: "Address", minW: "120px" },
+];
+
+function genId(): string {
+  return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+}
+
+function phoneStatus(phone: string | undefined | null): "valid" | "missing" | "invalid" {
+  if (!phone || phone.trim() === "") return "missing";
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return "valid";
+  return "invalid";
+}
+
 function AiPhotoImportTab() {
+  const [phase, setPhase] = useState<AiPhaseState>("upload");
+  const [isDragging, setIsDragging] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
-  const [extracting, setExtracting] = useState(false);
-  const [students, setStudents] = useState<ImportStudentRow[]>([]);
+  const [rows, setRows] = useState<AiStudentRow[]>([]);
+  const [editingNameId, setEditingNameId] = useState<string | null>(null);
+  const [includeIncomplete, setIncludeIncomplete] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const loadingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Cycle loading messages
+  React.useEffect(() => {
+    if (phase === "loading") {
+      setLoadingMsgIdx(0);
+      loadingIntervalRef.current = setInterval(() => {
+        setLoadingMsgIdx((i) => (i + 1) % LOADING_MESSAGES.length);
+      }, 1500);
+    } else {
+      if (loadingIntervalRef.current) {
+        clearInterval(loadingIntervalRef.current);
+        loadingIntervalRef.current = null;
+      }
+    }
+    return () => {
+      if (loadingIntervalRef.current) clearInterval(loadingIntervalRef.current);
+    };
+  }, [phase]);
+
+  function handleFileSelect(file: File) {
     if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
     setImageFile(file);
     setImagePreviewUrl(URL.createObjectURL(file));
-    setStudents([]);
-    setResult(null);
+    setRows([]);
     setError(null);
+  }
+
+  function onFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) handleFileSelect(file);
     e.target.value = "";
+  }
+
+  function onDragOver(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(true);
+  }
+  function onDragLeave() {
+    setIsDragging(false);
+  }
+  function onDrop(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleFileSelect(file);
   }
 
   async function handleExtract() {
     if (!imageFile) return;
-    setExtracting(true);
+    setPhase("loading");
     setError(null);
     try {
       const fd = new FormData();
@@ -1023,11 +1099,11 @@ function AiPhotoImportTab() {
         method: "POST",
         credentials: "include",
         body: fd,
-        // No Content-Type header for FormData — browser sets it with boundary
       });
       const json = await res.json();
       if (!res.ok) {
         setError(json.error?.message || "AI extraction failed. Please try again.");
+        setPhase("upload");
         return;
       }
       const extracted: ImportStudentRow[] = Array.isArray(json.data?.students)
@@ -1035,38 +1111,51 @@ function AiPhotoImportTab() {
         : [];
       if (extracted.length === 0) {
         setError("No student data found in the image. Try a clearer photo of the register.");
+        setPhase("upload");
         return;
       }
-      setStudents(extracted.map((s) => ({ ...s })));
+      setRows(extracted.map((s, i) => ({ ...s, _id: genId() + i })));
+      setPhase("review");
     } catch {
       setError("Network error. Please try again.");
-    } finally {
-      setExtracting(false);
+      setPhase("upload");
     }
   }
 
-  function updateStudent(idx: number, field: keyof ImportStudentRow, value: string) {
-    setStudents((prev) => prev.map((s, i) => (i === idx ? { ...s, [field]: value } : s)));
+  function updateCell(id: string, field: keyof ImportStudentRow, value: string) {
+    setRows((prev) => prev.map((r) => (r._id === id ? { ...r, [field]: value } : r)));
+  }
+
+  function deleteRow(id: string) {
+    setRows((prev) => prev.filter((r) => r._id !== id));
+  }
+
+  function addRow() {
+    setRows((prev) => [...prev, { _id: genId(), firstName: "", lastName: "", phone: "" }]);
   }
 
   async function handleImport() {
-    if (students.length === 0) return;
+    const toImport = includeIncomplete
+      ? rows
+      : rows.filter((r) => phoneStatus(r.phone) === "valid");
+    if (toImport.length === 0) return;
     setImporting(true);
     setError(null);
     try {
+      const payload = toImport.map(({ _id: _unused, ...rest }) => rest);
       const res = await fetch("/api/import/students", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ students }),
+        body: JSON.stringify({ students: payload }),
       });
       const json = await res.json();
       if (!res.ok) {
         setError(json.error?.message || "Import failed.");
         return;
       }
-      setResult(json.data as ImportResult);
-      setStudents([]);
+      setImportResult(json.data as ImportResult);
+      setPhase("done");
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -1078,204 +1167,396 @@ function AiPhotoImportTab() {
     if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
     setImageFile(null);
     setImagePreviewUrl(null);
-    setStudents([]);
-    setResult(null);
+    setRows([]);
     setError(null);
+    setImportResult(null);
+    setIncludeIncomplete(false);
+    setEditingNameId(null);
+    setPhase("upload");
   }
 
-  const editableFields: Array<{ key: keyof ImportStudentRow; label: string }> = [
-    { key: "firstName", label: "First Name" },
-    { key: "lastName", label: "Last Name" },
-    { key: "phone", label: "Phone" },
-    { key: "guardianName", label: "Guardian" },
-    { key: "guardianPhone", label: "Guardian Phone" },
-    { key: "batchName", label: "Batch" },
-    { key: "totalFees", label: "Total Fees" },
-    { key: "paidAmount", label: "Paid" },
-    { key: "address", label: "Address" },
-  ];
+  // Determine which optional columns to show (at least one row has a value)
+  const visibleOptionalCols = AI_REVIEW_COLUMNS.filter((col) =>
+    rows.some((r) => {
+      const v = r[col.key];
+      return v !== null && v !== undefined && String(v).trim() !== "";
+    })
+  );
 
-  return (
-    <div className="space-y-5">
-      {!result && (
-        <>
-          {/* Upload area */}
-          <div className="flex flex-col sm:flex-row items-start gap-4">
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="flex-shrink-0 w-full sm:w-48 h-48 border-2 border-dashed border-black/[0.1] hover:border-[#007AFF]/50 rounded-[16px] flex flex-col items-center justify-center gap-2 cursor-pointer transition-all hover:bg-[#007AFF]/[0.02] overflow-hidden"
-            >
-              {imagePreviewUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={imagePreviewUrl} alt="Register preview" className="w-full h-full object-cover rounded-[14px]" />
-              ) : (
-                <>
-                  <div className="w-12 h-12 rounded-full bg-[#AF52DE]/10 flex items-center justify-center">
-                    <PiCamera size={22} className="text-[#AF52DE]" />
-                  </div>
-                  <p className="text-xs text-[var(--color-ink-muted)] text-center px-2">
-                    Click to upload register photo
-                  </p>
-                </>
+  const validCount = rows.filter((r) => phoneStatus(r.phone) === "valid").length;
+  const warningCount = rows.filter((r) => {
+    const s = phoneStatus(r.phone);
+    return s === "missing" || s === "invalid";
+  }).length;
+  const importCount = includeIncomplete ? rows.length : validCount;
+
+  // ── Upload Phase ──────────────────────────────────────────────────────────
+  if (phase === "upload" || phase === "loading") {
+    return (
+      <div className="space-y-5">
+        {/* Drop zone */}
+        <div
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          onClick={() => phase === "upload" && fileInputRef.current?.click()}
+          className={cls(
+            "w-full border-2 border-dashed rounded-[16px] flex flex-col items-center justify-center gap-3 transition-all overflow-hidden cursor-pointer",
+            phase === "loading" ? "cursor-default" : "",
+            isDragging
+              ? "border-[#AF52DE] bg-[#AF52DE]/[0.04]"
+              : "border-black/[0.1] hover:border-[#AF52DE]/50 hover:bg-[#AF52DE]/[0.02]"
+          )}
+          style={{ minHeight: "220px" }}
+        >
+          {phase === "loading" ? (
+            <div className="flex flex-col items-center gap-3 py-8">
+              <PiSpinner size={36} className="text-[#AF52DE] animate-spin" />
+              <p className="font-heading font-600 text-[var(--color-ink)]">
+                {LOADING_MESSAGES[loadingMsgIdx]}
+              </p>
+              <p className="text-xs text-[var(--color-ink-muted)]">Please wait…</p>
+            </div>
+          ) : imagePreviewUrl ? (
+            <div className="w-full h-full flex flex-col items-center gap-3 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imagePreviewUrl}
+                alt="Register preview"
+                className="max-h-48 object-contain rounded-[10px] shadow-sm"
+              />
+              {imageFile && (
+                <p className="text-xs text-[var(--color-ink-muted)]">
+                  <span className="font-600 text-[var(--color-ink)]">{imageFile.name}</span>{" "}
+                  · {(imageFile.size / 1024).toFixed(0)} KB · Click to change
+                </p>
               )}
             </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={onFileChange}
-              className="hidden"
-            />
-
-            <div className="flex-1 space-y-3">
+          ) : (
+            <div className="flex flex-col items-center gap-3 py-8 px-4 text-center">
+              <div className="w-16 h-16 rounded-full bg-[#AF52DE]/10 flex items-center justify-center">
+                <PiCamera size={30} className="text-[#AF52DE]" />
+              </div>
               <div>
-                <h4 className="font-heading font-700 text-[var(--color-ink)]">AI-Powered Register Scan</h4>
-                <p className="text-sm text-[var(--color-ink-muted)] mt-1">
-                  Take a photo of your handwritten register. Gemini AI will extract student names, phone numbers, fees, and other details automatically.
+                <p className="font-heading font-600 text-[var(--color-ink)]">
+                  Drop your register photo here
+                </p>
+                <p className="text-sm text-[var(--color-ink-muted)] mt-0.5">
+                  or click to browse · JPG, PNG, WEBP, HEIC
                 </p>
               </div>
-
-              {imageFile && (
-                <div className="text-xs text-[var(--color-ink-muted)] px-3 py-2 bg-black/[0.03] rounded-[10px]">
-                  <span className="font-600 text-[var(--color-ink)]">{imageFile.name}</span>{" "}
-                  ({(imageFile.size / 1024).toFixed(0)} KB)
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={
-                    extracting ? (
-                      <PiSpinner size={14} className="animate-spin" />
-                    ) : (
-                      <PiCamera size={14} />
-                    )
-                  }
-                  loading={extracting}
-                  disabled={!imageFile || extracting}
-                  onClick={handleExtract}
-                >
-                  {extracting ? "Extracting…" : "Extract Data with AI"}
-                </Button>
-                {imageFile && (
-                  <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
-                    Change Photo
-                  </Button>
-                )}
-              </div>
-
-              {/* Tips */}
-              <div className="space-y-1">
-                <p className="text-xs font-600 text-[var(--color-ink-secondary)]">Tips for best results:</p>
-                <ul className="space-y-0.5 text-xs text-[var(--color-ink-muted)]">
-                  <li className="flex items-center gap-1.5"><span className="text-[#AF52DE]">•</span> Good lighting — no shadows on the page</li>
-                  <li className="flex items-center gap-1.5"><span className="text-[#AF52DE]">•</span> Camera directly above the register</li>
-                  <li className="flex items-center gap-1.5"><span className="text-[#AF52DE]">•</span> Text should be clearly readable</li>
-                  <li className="flex items-center gap-1.5"><span className="text-[#AF52DE]">•</span> One page at a time for best accuracy</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {error && (
-            <div className="flex items-start gap-2 px-4 py-3 bg-[#FF3B30]/10 border border-[#FF3B30]/20 rounded-[12px]">
-              <PiXCircle size={16} className="text-[#FF3B30] flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-[#FF3B30]">{error}</p>
             </div>
           )}
+        </div>
 
-          {/* Extracted students editable table */}
-          {students.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#AF52DE]/10 text-xs font-600 text-[#AF52DE]">
-                  <PiCheck size={12} />
-                  {students.length} student{students.length !== 1 ? "s" : ""} extracted
-                </div>
-                <span className="text-xs text-[var(--color-ink-muted)]">Edit any cell to correct OCR errors</span>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic"
+          onChange={onFileInputChange}
+          className="hidden"
+        />
+
+        {/* Extract button */}
+        <Button
+          variant="primary"
+          size="md"
+          icon={
+            phase === "loading" ? (
+              <PiSpinner size={16} className="animate-spin" />
+            ) : (
+              <PiCamera size={16} />
+            )
+          }
+          loading={phase === "loading"}
+          disabled={!imageFile || phase === "loading"}
+          onClick={handleExtract}
+          className="w-full sm:w-auto"
+        >
+          {phase === "loading" ? LOADING_MESSAGES[loadingMsgIdx] : "Extract Data with AI"}
+        </Button>
+
+        {error && (
+          <div className="flex items-start gap-2 px-4 py-3 bg-[#FF3B30]/10 border border-[#FF3B30]/20 rounded-[12px]">
+            <PiXCircle size={16} className="text-[#FF3B30] flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-[#FF3B30]">{error}</p>
+          </div>
+        )}
+
+        {/* Tips */}
+        <div className="space-y-1.5">
+          <p className="text-xs font-600 text-[var(--color-ink-secondary)]">Tips for best results:</p>
+          <ul className="space-y-1 text-xs text-[var(--color-ink-muted)]">
+            {[
+              "Good lighting — no shadows on the page",
+              "Camera directly above the register",
+              "Text should be clearly readable",
+              "One page at a time for best accuracy",
+            ].map((tip) => (
+              <li key={tip} className="flex items-center gap-1.5">
+                <span className="text-[#AF52DE]">•</span>
+                {tip}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Done Phase ────────────────────────────────────────────────────────────
+  if (phase === "done" && importResult) {
+    return (
+      <div className="flex flex-col items-center gap-4 py-6 text-center">
+        <div className="w-16 h-16 rounded-full bg-[#34C759]/15 flex items-center justify-center">
+          <PiCheckCircle size={36} className="text-[#34C759]" />
+        </div>
+        <div>
+          <h3 className="font-heading font-700 text-xl text-[var(--color-ink)]">
+            {importResult.imported} student{importResult.imported !== 1 ? "s" : ""} imported successfully
+          </h3>
+          <p className="text-sm text-[var(--color-ink-muted)] mt-1">
+            Your register data has been added to the system.
+          </p>
+        </div>
+        <div className="flex gap-4">
+          <div className="text-center px-6 py-3 bg-[#34C759]/10 rounded-[12px]">
+            <p className="font-heading font-700 text-2xl text-[#1a7a35]">{importResult.imported}</p>
+            <p className="text-xs text-[#1a7a35]/70 font-600">Imported</p>
+          </div>
+          {importResult.skipped > 0 && (
+            <div className="text-center px-6 py-3 bg-black/[0.04] rounded-[12px]">
+              <p className="font-heading font-700 text-2xl text-[var(--color-ink)]">{importResult.skipped}</p>
+              <p className="text-xs text-[var(--color-ink-muted)] font-600">Skipped</p>
+            </div>
+          )}
+        </div>
+        <div className="flex gap-3">
+          <a href="/students">
+            <Button variant="primary" size="sm" icon={<PiArrowRight size={14} />} iconPosition="right">
+              View Students
+            </Button>
+          </a>
+          <Button variant="secondary" size="sm" onClick={resetAll}>
+            Scan Another Page
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Review Phase (full-screen overlay modal) ───────────────────────────────
+  return (
+    <>
+      {/* Placeholder content so the page doesn't collapse */}
+      <div className="py-4 text-center text-sm text-[var(--color-ink-muted)]">
+        Reviewing extracted data…
+      </div>
+
+      {/* Full-screen overlay */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.5)" }}>
+        <div
+          className="bg-white rounded-2xl shadow-2xl w-full flex flex-col"
+          style={{ maxWidth: "900px", maxHeight: "90vh" }}
+        >
+          {/* Modal header */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.07] flex-shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-[#34C759]/15 flex items-center justify-center">
+                <PiCheckCircle size={20} className="text-[#34C759]" />
               </div>
-
-              <div className="overflow-x-auto rounded-[12px] border border-black/[0.07]">
-                <table className="w-full text-sm min-w-[800px]">
-                  <thead>
-                    <tr className="bg-black/[0.03] border-b border-black/[0.07]">
-                      <th className="px-2 py-2.5 w-8 text-center font-heading font-600 text-xs text-[var(--color-ink-secondary)]">#</th>
-                      {editableFields.map((f) => (
-                        <th key={f.key} className="px-2 py-2.5 text-left font-heading font-600 text-xs text-[var(--color-ink-secondary)] whitespace-nowrap">
-                          {f.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {students.map((s, si) => (
-                      <tr key={si} className="border-b border-black/[0.04] last:border-0 hover:bg-black/[0.015]">
-                        <td className="px-2 py-1.5 text-center text-xs text-[var(--color-ink-muted)]">{si + 1}</td>
-                        {editableFields.map((f) => (
-                          <td key={f.key} className="px-1 py-1">
-                            <input
-                              type="text"
-                              value={(s[f.key] as string | undefined) ?? ""}
-                              onChange={(e) => updateStudent(si, f.key, e.target.value)}
-                              className="w-full px-2 py-1 text-xs rounded-[7px] border border-transparent bg-transparent hover:border-black/[0.08] hover:bg-black/[0.03] focus:border-[#007AFF]/50 focus:ring-2 focus:ring-[#007AFF]/15 focus:bg-white focus:outline-none transition-all min-w-[80px]"
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div>
+                <p className="font-heading font-700 text-[var(--color-ink)] text-[#1a7a35]">
+                  ✓ {rows.length} student{rows.length !== 1 ? "s" : ""} extracted
+                </p>
+                <p className="text-xs text-[var(--color-ink-muted)]">Review and edit before importing</p>
               </div>
-
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={resetAll}>
+                Cancel
+              </Button>
               <Button
                 variant="primary"
                 size="sm"
                 icon={importing ? <PiSpinner size={14} className="animate-spin" /> : <PiUploadSimple size={14} />}
                 loading={importing}
-                disabled={importing}
+                disabled={importing || importCount === 0}
                 onClick={handleImport}
               >
-                Import All {students.length} Student{students.length !== 1 ? "s" : ""}
+                Import All ({rows.length})
               </Button>
             </div>
-          )}
-        </>
-      )}
+          </div>
 
-      {/* Result */}
-      {result && (
-        <div className="flex flex-col items-center gap-4 py-6 text-center">
-          <div className="w-16 h-16 rounded-full bg-[#34C759]/15 flex items-center justify-center">
-            <PiCheckCircle size={36} className="text-[#34C759]" />
-          </div>
-          <h3 className="font-heading font-700 text-xl text-[var(--color-ink)]">Import Complete</h3>
-          <div className="flex gap-4">
-            <div className="text-center px-6 py-3 bg-[#34C759]/10 rounded-[12px]">
-              <p className="font-heading font-700 text-2xl text-[#1a7a35]">{result.imported}</p>
-              <p className="text-xs text-[#1a7a35]/70 font-600">Imported</p>
-            </div>
-            <div className="text-center px-6 py-3 bg-black/[0.04] rounded-[12px]">
-              <p className="font-heading font-700 text-2xl text-[var(--color-ink)]">{result.skipped}</p>
-              <p className="text-xs text-[var(--color-ink-muted)] font-600">Skipped</p>
-            </div>
-          </div>
-          {result.errors.length > 0 && (
-            <div className="text-left w-full rounded-[12px] border border-[#FF3B30]/20 bg-[#FF3B30]/[0.03] p-4 space-y-1">
-              {result.errors.slice(0, 10).map((e, i) => (
-                <p key={i} className="text-xs text-[#FF3B30]/80">
-                  Row {e.row}: {e.message}
-                </p>
-              ))}
+          {/* Error banner */}
+          {error && (
+            <div className="mx-6 mt-3 flex items-start gap-2 px-4 py-3 bg-[#FF3B30]/10 border border-[#FF3B30]/20 rounded-[12px] flex-shrink-0">
+              <PiXCircle size={16} className="text-[#FF3B30] flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-[#FF3B30]">{error}</p>
             </div>
           )}
-          <Button variant="secondary" size="sm" onClick={resetAll}>
-            Scan Another Page
-          </Button>
+
+          {/* Table — scrollable */}
+          <div className="overflow-auto flex-1 px-2">
+            <table className="w-full text-sm" style={{ minWidth: "650px" }}>
+              <thead className="sticky top-0 bg-white z-10">
+                <tr className="border-b border-black/[0.07]">
+                  <th className="px-3 py-2.5 text-left font-heading font-600 text-xs text-[var(--color-ink-secondary)] whitespace-nowrap" style={{ minWidth: "160px" }}>
+                    Name
+                  </th>
+                  <th className="px-3 py-2.5 text-left font-heading font-600 text-xs text-[var(--color-ink-secondary)] whitespace-nowrap" style={{ minWidth: "110px" }}>
+                    Phone
+                  </th>
+                  {visibleOptionalCols.map((col) => (
+                    <th
+                      key={col.key}
+                      className="px-3 py-2.5 text-left font-heading font-600 text-xs text-[var(--color-ink-secondary)] whitespace-nowrap"
+                      style={{ minWidth: col.minW }}
+                    >
+                      {col.label}
+                    </th>
+                  ))}
+                  <th className="px-2 py-2.5 w-9" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const ps = phoneStatus(row.phone);
+                  const rowCls =
+                    ps === "missing"
+                      ? "bg-yellow-50 border-l-2 border-yellow-400"
+                      : ps === "invalid"
+                      ? "bg-red-50 border-l-2 border-red-400"
+                      : "hover:bg-gray-50";
+                  return (
+                    <tr key={row._id} className={cls("border-b border-black/[0.04] last:border-0 transition-colors", rowCls)}>
+                      {/* Name cell */}
+                      <td className="px-2 py-1">
+                        {editingNameId === row._id ? (
+                          <div className="flex gap-1">
+                            <input
+                              autoFocus
+                              type="text"
+                              placeholder="First"
+                              value={row.firstName ?? ""}
+                              onChange={(e) => updateCell(row._id, "firstName", e.target.value)}
+                              onBlur={() => setEditingNameId(null)}
+                              className="w-1/2 px-2 py-1 text-xs rounded-[7px] border border-[#007AFF]/50 bg-white focus:outline-none focus:ring-2 focus:ring-[#007AFF]/15"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Last"
+                              value={row.lastName ?? ""}
+                              onChange={(e) => updateCell(row._id, "lastName", e.target.value)}
+                              onBlur={() => setEditingNameId(null)}
+                              className="w-1/2 px-2 py-1 text-xs rounded-[7px] border border-[#007AFF]/50 bg-white focus:outline-none focus:ring-2 focus:ring-[#007AFF]/15"
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            onClick={() => setEditingNameId(row._id)}
+                            className="px-2 py-1 text-xs text-[var(--color-ink)] rounded-[7px] cursor-text hover:bg-black/[0.04] transition-colors"
+                          >
+                            {[row.firstName, row.lastName].filter(Boolean).join(" ") || (
+                              <span className="text-[var(--color-ink-muted)]">— click to edit —</span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      {/* Phone cell */}
+                      <td className="px-2 py-1">
+                        <input
+                          type="text"
+                          value={row.phone ?? ""}
+                          onChange={(e) => updateCell(row._id, "phone", e.target.value)}
+                          className={cls(
+                            "w-full px-2 py-1 text-xs rounded-[7px] border transition-all focus:outline-none focus:ring-2 font-mono",
+                            ps === "invalid"
+                              ? "border-red-300 bg-red-50 focus:ring-red-200"
+                              : "border-transparent bg-transparent hover:border-black/[0.08] hover:bg-black/[0.03] focus:border-[#007AFF]/50 focus:ring-[#007AFF]/15 focus:bg-white"
+                          )}
+                        />
+                      </td>
+                      {/* Optional columns */}
+                      {visibleOptionalCols.map((col) => (
+                        <td key={col.key} className="px-2 py-1">
+                          <input
+                            type="text"
+                            value={(row[col.key] as string | undefined) ?? ""}
+                            onChange={(e) => updateCell(row._id, col.key, e.target.value)}
+                            className="w-full px-2 py-1 text-xs rounded-[7px] border border-transparent bg-transparent hover:border-black/[0.08] hover:bg-black/[0.03] focus:border-[#007AFF]/50 focus:ring-2 focus:ring-[#007AFF]/15 focus:bg-white focus:outline-none transition-all"
+                          />
+                        </td>
+                      ))}
+                      {/* Delete */}
+                      <td className="px-2 py-1 text-center">
+                        <button
+                          onClick={() => deleteRow(row._id)}
+                          className="p-1 rounded-[6px] text-[var(--color-ink-muted)] hover:text-[#FF3B30] hover:bg-[#FF3B30]/[0.08] transition-colors"
+                          title="Delete row"
+                        >
+                          <PiTrash size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Add row */}
+          <div className="px-6 py-2 border-t border-black/[0.04] flex-shrink-0">
+            <button
+              onClick={addRow}
+              className="text-xs text-[#007AFF] font-600 hover:underline"
+            >
+              + Add Row
+            </button>
+          </div>
+
+          {/* Modal footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-black/[0.07] flex-shrink-0 bg-black/[0.015] rounded-b-2xl">
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="flex items-center gap-1.5 text-sm font-600 text-[#1a7a35]">
+                <PiCheckCircle size={15} />
+                {validCount} ready to import
+              </span>
+              {warningCount > 0 && (
+                <span className="flex items-center gap-1.5 text-sm font-600 text-[#B45309]">
+                  <PiWarning size={15} />
+                  {warningCount} have warnings
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              {warningCount > 0 && (
+                <label className="flex items-center gap-2 text-xs text-[var(--color-ink-secondary)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeIncomplete}
+                    onChange={(e) => setIncludeIncomplete(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-[#007AFF]"
+                  />
+                  Include incomplete rows (missing phone)
+                </label>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                icon={importing ? <PiSpinner size={14} className="animate-spin" /> : <PiUploadSimple size={14} />}
+                loading={importing}
+                disabled={importing || importCount === 0}
+                onClick={handleImport}
+              >
+                Import {importCount} Student{importCount !== 1 ? "s" : ""}
+              </Button>
+            </div>
+          </div>
         </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 }
 

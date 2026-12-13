@@ -4,28 +4,98 @@ import { requireAuthWithOnboarding } from "@/lib/server/auth";
 
 const ALLOWED_ROLES = ["institute_owner", "admin"];
 
-const EXTRACT_PROMPT = `You are a data extraction assistant. This image shows a handwritten student register from an Indian coaching institute.
+const EXTRACT_PROMPT = `You are an expert OCR and data extraction system for Indian coaching institutes.
 
-Extract every student row from the register table. Return a JSON array where each object has:
-- firstName: string (first part of name)
-- lastName: string (last part of name, or null)
-- phone: string (10-digit mobile number, digits only, no spaces or dashes)
-- paidAmount: number (fees paid amount, or null)
-- dueAmount: number (due/pending amount, or null)
-- guardianName: null
-- guardianPhone: null
-- email: null
-- admissionNumber: null
-- batchName: null
-- totalFees: null
-- address: null
+Analyze this image of a handwritten student register. The format may vary — columns could be in any order, some columns may be missing, there may be parent/guardian names, batch names, roll numbers, etc.
 
-Important rules:
-- Return ONLY a raw JSON array. No markdown, no code fences, no explanation.
-- Start your response with [ and end with ]
-- Extract ALL rows you can see, even partial ones
-- For phone numbers, write only digits (e.g. "9876543210")
-- For amounts, write only the number (e.g. 5000)`;
+Extract every student row and return a JSON array. Each element must be a flat object with ONLY these exact keys (use null for missing data):
+firstName, lastName, phone, guardianName, guardianPhone, email, admissionNumber, batchName, totalFees, paidAmount, dueAmount, address
+
+Rules:
+- firstName: first word of student name
+- lastName: remaining words of student name (or null)
+- phone: exactly 10 digits, no spaces (Indian mobile number)
+- paidAmount: fees paid/collected amount as a plain number
+- dueAmount: pending/due/remaining amount as a plain number
+- totalFees: total fee amount if mentioned
+- guardianName: parent/father/guardian name if present
+- guardianPhone: parent's phone if different from student phone
+- admissionNumber: roll number, admission no, Sr.No if it looks like an ID
+- batchName: batch, class, course, subject if mentioned
+- address: address if mentioned
+
+CRITICAL: Return ONLY a JSON array starting with [ and ending with ]. No markdown. No explanation. No trailing commas.`;
+
+function parseGeminiJson(rawText: string): unknown[] {
+  // Strip markdown fences
+  let stripped = rawText.trim();
+  stripped = stripped.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, "").trim();
+
+  // Step 1: Try direct parse
+  try {
+    const parsed = JSON.parse(stripped);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    // fall through
+  }
+
+  // Step 2a: Remove trailing commas before ] or }
+  const fixed = stripped.replace(/,(\s*[}\]])/g, "$1");
+
+  // Step 2b: Try parsing the fixed text
+  try {
+    const parsed = JSON.parse(fixed);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    // fall through
+  }
+
+  // Step 2c: Extract from first [ to last ]
+  const firstBracket = fixed.indexOf("[");
+  const lastBracket = fixed.lastIndexOf("]");
+  if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
+    const substring = fixed.slice(firstBracket, lastBracket + 1);
+    try {
+      const parsed = JSON.parse(substring);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      // fall through
+    }
+  }
+
+  // Step 2d: Line-by-line JSON object collection
+  const lines = fixed.split("\n");
+  const objects: unknown[] = [];
+  let buffer = "";
+  let depth = 0;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (depth === 0 && trimmed.startsWith("{")) {
+      buffer = "";
+      depth = 0;
+    }
+    for (const ch of trimmed) {
+      if (ch === "{") depth++;
+      else if (ch === "}") depth--;
+    }
+    buffer += trimmed;
+    if (depth === 0 && buffer.includes("{")) {
+      // Remove trailing comma if present
+      const clean = buffer.replace(/,$/, "");
+      try {
+        const obj = JSON.parse(clean);
+        objects.push(obj);
+      } catch {
+        // skip bad object
+      }
+      buffer = "";
+    }
+  }
+  if (objects.length > 0) return objects;
+
+  return [];
+}
 
 export async function POST(req: NextRequest) {
   return withApiHandler(async () => {
@@ -145,36 +215,17 @@ export async function POST(req: NextRequest) {
       throw ApiError.BadRequest("Could not read Gemini response structure.");
     }
 
-    // Strip markdown fences if present
-    let stripped = rawText.trim();
-    // Remove ```json ... ``` or ``` ... ```
-    stripped = stripped.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, "").trim();
-    // Find first [ and last ] to extract just the array
-    const firstBracket = stripped.indexOf("[");
-    const lastBracket = stripped.lastIndexOf("]");
-    if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
-      stripped = stripped.slice(firstBracket, lastBracket + 1);
-    }
-
-    let students: unknown[];
-    try {
-      const parsed = JSON.parse(stripped);
-      students = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      // Last resort: return raw text so user knows what happened
-      throw ApiError.BadRequest(
-        `Gemini responded but data could not be parsed as JSON. Raw response (first 300 chars): ${rawText.slice(0, 300)}`
-      );
-    }
+    // Bulletproof JSON parsing
+    const students: unknown[] = parseGeminiJson(rawText);
 
     if (students.length === 0) {
       throw ApiError.BadRequest(
-        "No student data found in the image. Make sure the photo shows a clear table with student names and phone numbers."
+        `No student data found in the image. Make sure the photo shows a clear table with student names and phone numbers. Raw response (first 300 chars): ${rawText.slice(0, 300)}`
       );
     }
 
     // Normalize fields
-    const normalized = students.map((s: any) => ({
+    const normalized = (students as any[]).map((s: any) => ({
       firstName: s.firstName || s.name?.split(" ")[0] || s.student_name?.split(" ")[0] || "",
       lastName: s.lastName || s.name?.split(" ").slice(1).join(" ") || s.student_name?.split(" ").slice(1).join(" ") || null,
       phone: String(s.phone || s.phoneNumber || s.mobile || s.contact || "").replace(/\D/g, "").slice(-10) || null,

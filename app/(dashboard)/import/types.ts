@@ -12,6 +12,7 @@ export interface ImportStudentRow {
   courseName?: string;
   totalFees?: string;
   paidAmount?: string;
+  dueAmount?: string;
   address?: string;
 }
 
