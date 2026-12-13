@@ -1096,6 +1096,7 @@ export default function ReportsPage() {
   const [activeCategory, setActiveCategory] = useState<ReportCategory>("All");
   const [reportData, setReportData] = useState<ReportData>(null);
   const [loadingData, setLoadingData] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const current = REPORTS.find((r) => r.id === activeReport);
 
@@ -1106,15 +1107,19 @@ export default function ReportsPage() {
       return;
     }
     setLoadingData(true);
+    setReportError(null);
     try {
       const res = await fetch(`/api/reports?report=${reportConfig.apiReport}`);
+      const json = await res.json().catch(() => null);
       if (res.ok) {
-        const json = await res.json();
-        setReportData(json.data || null);
+        setReportData(json?.data ?? null);
       } else {
+        const msg = json?.error || json?.message || `Error ${res.status}`;
+        setReportError(msg);
         setReportData(null);
       }
-    } catch {
+    } catch (e) {
+      setReportError("Network error — could not load report.");
       setReportData(null);
     } finally {
       setLoadingData(false);
@@ -1189,7 +1194,7 @@ export default function ReportsPage() {
                 variant="ghost"
                 size="sm"
                 icon={<PiArrowLeft size={14} />}
-                onClick={() => setActiveReport(null)}
+                onClick={() => { setActiveReport(null); setReportError(null); }}
               >
                 Back
               </Button>
@@ -1233,6 +1238,20 @@ export default function ReportsPage() {
           {loadingData ? (
             <div className="flex items-center justify-center py-12 text-[var(--color-ink-muted)]">
               <PiSpinner size={20} className="animate-spin mr-2" /> Loading report data…
+            </div>
+          ) : reportError ? (
+            <div className="apple-card p-6 text-center">
+              <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-3">
+                <PiWarning size={24} className="text-red-500" />
+              </div>
+              <p className="font-semibold text-[var(--color-ink)] mb-1">Could not load report</p>
+              <p className="text-sm text-[var(--color-ink-muted)]">{reportError}</p>
+              <button
+                onClick={() => fetchReportData(activeReport)}
+                className="mt-4 text-sm text-[var(--color-primary)] hover:underline"
+              >
+                Try again
+              </button>
             </div>
           ) : (
             REPORT_VIEWS[activeReport]
