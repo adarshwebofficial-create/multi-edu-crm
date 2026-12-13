@@ -8,7 +8,8 @@ export type WhatsAppAlertRuleKey =
   | "resultAlert"
   | "feeReceiptAlert"
   | "feeOverdueAlert"
-  | "leadWelcomeAlert";
+  | "leadWelcomeAlert"
+  | "importWelcomeAlert";
 
 export interface WhatsAppAlertRuleConfig {
   enabled: boolean;
@@ -24,6 +25,7 @@ export const DEFAULT_WHATSAPP_ALERTS: WhatsAppAlertsMap = {
   feeReceiptAlert: { enabled: true, delayMinutes: 0, delayDays: 0 },
   feeOverdueAlert: { enabled: false, delayMinutes: 0, delayDays: 3 },
   leadWelcomeAlert: { enabled: false, delayMinutes: 0, delayDays: 0 },
+  importWelcomeAlert: { enabled: true, delayMinutes: 0, delayDays: 0 },
 };
 
 export function normalizeWhatsAppAlerts(raw: any): WhatsAppAlertsMap {
@@ -33,6 +35,7 @@ export function normalizeWhatsAppAlerts(raw: any): WhatsAppAlertsMap {
     "feeReceiptAlert",
     "feeOverdueAlert",
     "leadWelcomeAlert",
+    "importWelcomeAlert",
   ];
   const result = {} as WhatsAppAlertsMap;
   for (const k of keys) {

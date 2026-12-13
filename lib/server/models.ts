@@ -57,6 +57,7 @@ export interface IInstitute extends Document {
     feeReceiptAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
     feeOverdueAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
     leadWelcomeAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
+    importWelcomeAlert?: { enabled: boolean; delayMinutes: number; delayDays: number };
   };
   createdAt: Date;
   updatedAt: Date;
@@ -256,6 +257,11 @@ const InstituteSchema = new Schema<IInstitute>(
       },
       leadWelcomeAlert: {
         enabled: { type: Boolean, default: false },
+        delayMinutes: { type: Number, default: 0, min: 0, max: 1440 },
+        delayDays: { type: Number, default: 0, min: 0, max: 30 },
+      },
+      importWelcomeAlert: {
+        enabled: { type: Boolean, default: true },
         delayMinutes: { type: Number, default: 0, min: 0, max: 1440 },
         delayDays: { type: Number, default: 0, min: 0, max: 30 },
       },

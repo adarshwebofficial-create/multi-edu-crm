@@ -1,10 +1,12 @@
 import { NextRequest } from "next/server";
 import { withApiHandler, ApiError } from "@/lib/server/errors";
 import { requireAuthWithOnboarding } from "@/lib/server/auth";
-import { StudentModel, StudentFeeModel } from "@/lib/server/models";
+import { StudentModel, StudentFeeModel, UserModel, MembershipModel } from "@/lib/server/models";
 import { withInstituteScope, resolveInstituteId, resolveUserId } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
+import { hashPassword, generateRandomPassword } from "@/lib/server/password";
+import { triggerInstituteWhatsAppAlert } from "@/lib/server/whatsapp-alerts";
 
 const WRITE_ROLES = ["institute_owner", "admin", "counselor", "super_admin"];
 
@@ -40,7 +42,8 @@ export async function POST(req: NextRequest) {
       const row = students[i];
       const firstName = (row.firstName || row.first_name || row.name || "").trim();
       const lastName = (row.lastName || row.last_name || "").trim();
-      const phone = (row.phone || row.mobile || "").trim();
+      const phone = (row.phone || row.mobile || "").trim() || undefined;
+      const email = (row.email || "").trim() || undefined;
       const guardianName = (row.guardianName || row.guardian_name || "").trim() || undefined;
       const guardianPhone = (row.guardianPhone || row.guardian_phone || "").trim() || undefined;
       const batchName = (row.batchName || row.batch_name || "").trim() || undefined;
@@ -49,8 +52,13 @@ export async function POST(req: NextRequest) {
       const paidAmount = parseFloat(row.paidAmount || row.paid_amount || "0") || 0;
       const providedAdmissionNumber = (row.admissionNumber || row.admission_number || "").trim();
 
-      if (!firstName || !phone) {
-        errors.push({ row: i + 1, message: "First name and phone are required." });
+      if (!firstName) {
+        errors.push({ row: i + 1, message: "First name is required." });
+        skipped++;
+        continue;
+      }
+      if (!email && !phone) {
+        errors.push({ row: i + 1, message: `Row ${i + 1}: either email or phone number is required` });
         skipped++;
         continue;
       }
@@ -67,15 +75,17 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Check duplicate phone
-      const exists = await StudentModel.findOne(
-        withInstituteScope(ctx, { phone })
-      ).lean().exec();
+      // Check duplicate phone only when phone is provided
+      if (phone) {
+        const exists = await StudentModel.findOne(
+          withInstituteScope(ctx, { phone })
+        ).lean().exec();
 
-      if (exists) {
-        errors.push({ row: i + 1, message: `Phone ${phone} already exists.` });
-        skipped++;
-        continue;
+        if (exists) {
+          errors.push({ row: i + 1, message: `Phone ${phone} already exists.` });
+          skipped++;
+          continue;
+        }
       }
 
       // Determine admission number: use provided or auto-generate
@@ -102,7 +112,7 @@ export async function POST(req: NextRequest) {
           firstName,
           lastName: lastName || firstName,
           phone,
-          email: (row.email || "").trim() || undefined,
+          email,
           admissionNumber,
           guardianName,
           guardianPhone,
@@ -139,6 +149,66 @@ export async function POST(req: NextRequest) {
             createdBy: resolveUserId(ctx),
             updatedBy: resolveUserId(ctx),
           });
+        }
+
+        // User provisioning block — failure here does NOT roll back the Student
+        if (email) {
+          try {
+            const normalizedEmail = email.toLowerCase();
+            let user = await UserModel.findOne({ emailNormalized: normalizedEmail }).exec();
+
+            if (!user) {
+              const rawPassword = generateRandomPassword();
+              const passwordHash = await hashPassword(rawPassword);
+              const initials = (firstName[0] + (lastName ? lastName[0] : firstName[1] || "")).toUpperCase();
+              user = await UserModel.create({
+                name: `${firstName}${lastName ? " " + lastName : ""}`,
+                email,
+                emailNormalized: normalizedEmail,
+                passwordHash,
+                phone: phone || undefined,
+                status: "active",
+                avatarInitials: initials,
+              });
+            }
+
+            const instituteId = resolveInstituteId(ctx);
+            const existingMembership = await MembershipModel.findOne({
+              userId: user._id,
+              instituteId,
+            }).exec();
+
+            if (!existingMembership) {
+              await MembershipModel.create({
+                userId: user._id,
+                instituteId,
+                role: "student",
+                status: "active",
+              });
+            }
+
+            await StudentModel.findByIdAndUpdate(student._id, {
+              $set: { userId: user._id, portalAccess: true, importedAccount: true },
+            });
+          } catch (provisionErr) {
+            logger.warn("User provisioning failed for imported student", {
+              row: i + 1,
+              email,
+              error: (provisionErr as Error).message,
+            });
+          }
+        }
+
+        // WhatsApp welcome notification — fire-and-forget
+        if (phone) {
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL || "";
+          const emailLine = email ? ` — Registered email: ${email}` : "";
+          triggerInstituteWhatsAppAlert({
+            instituteId: resolveInstituteId(ctx).toString(),
+            ruleKey: "importWelcomeAlert",
+            phone,
+            message: `Namaste ${firstName}! Aapko ${ctx.institute.name} ke portal mein add kar diya gaya hai. Login karne ke liye Google account use karein: ${appUrl}/login${emailLine}`,
+          }).catch(() => {});
         }
 
         imported++;
