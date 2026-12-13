@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       throw ApiError.BadRequest("Gemini API key is not configured.");
     }
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
     let geminiRes: Response;
     try {
