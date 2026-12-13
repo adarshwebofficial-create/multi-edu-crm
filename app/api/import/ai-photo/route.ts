@@ -2,6 +2,18 @@ import { NextRequest } from "next/server";
 import { withApiHandler, ApiError } from "@/lib/server/errors";
 import { requireAuthWithOnboarding } from "@/lib/server/auth";
 
+// Narrow interface for the Gemini generateContent response shape we consume
+interface GeminiResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+  promptFeedback?: {
+    blockReason?: string;
+  };
+}
+
 const ALLOWED_ROLES = ["institute_owner", "admin"];
 
 const EXTRACT_PROMPT = `You are an expert OCR and data extraction system for Indian coaching institutes.
@@ -64,6 +76,8 @@ function parseGeminiJson(rawText: string): unknown[] {
   }
 
   // Step 2d: Line-by-line JSON object collection
+  // Tracks brace depth across lines so multi-line objects are assembled
+  // correctly before attempting a parse.
   const lines = fixed.split("\n");
   const objects: unknown[] = [];
   let buffer = "";
@@ -71,25 +85,35 @@ function parseGeminiJson(rawText: string): unknown[] {
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
+
+    // If we have no open object yet and this line starts a new one, begin fresh
     if (depth === 0 && trimmed.startsWith("{")) {
       buffer = "";
-      depth = 0;
     }
+
+    // Update depth and accumulate characters
     for (const ch of trimmed) {
       if (ch === "{") depth++;
       else if (ch === "}") depth--;
     }
     buffer += trimmed;
+
+    // A complete top-level object has been accumulated
     if (depth === 0 && buffer.includes("{")) {
-      // Remove trailing comma if present
       const clean = buffer.replace(/,$/, "");
       try {
         const obj = JSON.parse(clean);
         objects.push(obj);
       } catch {
-        // skip bad object
+        // skip unparseable fragment
       }
       buffer = "";
+    }
+
+    // Guard against depth going negative (stray '}' lines) — reset state
+    if (depth < 0) {
+      buffer = "";
+      depth = 0;
     }
   }
   if (objects.length > 0) return objects;
@@ -198,15 +222,16 @@ export async function POST(req: NextRequest) {
     // Extract text from response
     let rawText: string;
     try {
-      const candidates = (geminiJson as any)?.candidates;
+      const typed = geminiJson as GeminiResponse;
+      const candidates = typed?.candidates;
       if (!candidates || candidates.length === 0) {
-        const blockReason = (geminiJson as any)?.promptFeedback?.blockReason;
+        const blockReason = typed?.promptFeedback?.blockReason;
         if (blockReason) {
           throw ApiError.BadRequest(`Image was blocked by Gemini safety filters: ${blockReason}. Try a clearer photo.`);
         }
         throw ApiError.BadRequest("Gemini returned no candidates. Try a clearer photo.");
       }
-      rawText = candidates[0]?.content?.parts?.[0]?.text as string;
+      rawText = candidates[0]?.content?.parts?.[0]?.text ?? "";
       if (!rawText) {
         throw ApiError.BadRequest("Gemini returned empty text. Try a clearer photo.");
       }
@@ -225,19 +250,19 @@ export async function POST(req: NextRequest) {
     }
 
     // Normalize fields
-    const normalized = (students as any[]).map((s: any) => ({
-      firstName: s.firstName || s.name?.split(" ")[0] || s.student_name?.split(" ")[0] || "",
-      lastName: s.lastName || s.name?.split(" ").slice(1).join(" ") || s.student_name?.split(" ").slice(1).join(" ") || null,
-      phone: String(s.phone || s.phoneNumber || s.mobile || s.contact || "").replace(/\D/g, "").slice(-10) || null,
-      paidAmount: Number(s.paidAmount || s.fees_paid || s.feesPaid || s.paid || 0) || null,
-      dueAmount: Number(s.dueAmount || s.due_amount || s.due || s.pending || 0) || null,
-      guardianName: s.guardianName || null,
-      guardianPhone: s.guardianPhone || null,
-      email: s.email || null,
-      admissionNumber: s.admissionNumber || null,
-      batchName: s.batchName || null,
+    const normalized = (students as Record<string, unknown>[]).map((s) => ({
+      firstName: (s.firstName as string) || (s.name as string)?.split(" ")[0] || (s.student_name as string)?.split(" ")[0] || "",
+      lastName: (s.lastName as string) || (s.name as string)?.split(" ").slice(1).join(" ") || (s.student_name as string)?.split(" ").slice(1).join(" ") || null,
+      phone: String(s.phone ?? s.phoneNumber ?? s.mobile ?? s.contact ?? "").replace(/\D/g, "").slice(-10) || null,
+      paidAmount: Number(s.paidAmount ?? s.fees_paid ?? s.feesPaid ?? s.paid ?? 0) || null,
+      dueAmount: Number(s.dueAmount ?? s.due_amount ?? s.due ?? s.pending ?? 0) || null,
+      guardianName: (s.guardianName as string) || null,
+      guardianPhone: (s.guardianPhone as string) || null,
+      email: (s.email as string) || null,
+      admissionNumber: (s.admissionNumber as string) || null,
+      batchName: (s.batchName as string) || null,
       totalFees: s.totalFees || null,
-      address: s.address || null,
+      address: (s.address as string) || null,
     })).filter((s) => s.firstName || s.phone);
 
     return { students: normalized, model: "auto", count: normalized.length };

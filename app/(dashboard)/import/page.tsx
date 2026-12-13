@@ -1384,7 +1384,7 @@ function AiPhotoImportTab() {
                 disabled={importing || importCount === 0}
                 onClick={handleImport}
               >
-                Import All ({rows.length})
+                Import {importCount} Student{importCount !== 1 ? "s" : ""}
               </Button>
             </div>
           </div>
