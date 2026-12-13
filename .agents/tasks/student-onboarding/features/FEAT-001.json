@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Add importWelcomeAlert rule to WhatsApp system, then overhaul the import API route to: (a) validate email-or-phone instead of phone-only, (b) auto-create User+Membership for every imported student, (c) set importedAccount:true on Student, (d) fire WhatsApp welcome notification fire-and-forget.",
+  "status": "completed",
+  "steps": [
+    "Step 1 — lib/server/whatsapp-alerts.ts: Add 'importWelcomeAlert' to WhatsAppAlertRuleKey union type. Add it to DEFAULT_WHATSAPP_ALERTS with { enabled: true, delayMinutes: 0, delayDays: 0 }. Add it to the keys array inside normalizeWhatsAppAlerts.",
+    "Step 2 — lib/server/models.ts: Inside InstituteSchema's whatsappAlerts sub-document, add importWelcomeAlert: { enabled: { type: Boolean, default: true }, delayMinutes: { type: Number, default: 0, min: 0, max: 1440 }, delayDays: { type: Number, default: 0, min: 0, max: 30 } } following the same pattern as feeReceiptAlert.",
+    "Step 3 — app/api/import/students/route.ts: Add imports for UserModel, MembershipModel from '@/lib/server/models'; hashPassword, generateRandomPassword from '@/lib/server/password'; triggerInstituteWhatsAppAlert from '@/lib/server/whatsapp-alerts'.",
+    "Step 4 — app/api/import/students/route.ts: Change the row extraction to also read email: const email = (row.email || '').trim() || undefined. Change the validation guard from `if (!firstName || !phone)` to: `if (!firstName) { errors.push(...); skipped++; continue; } if (!email && !phone) { errors.push({ row: i+1, message: 'Row ' + (i+1) + ': either email or phone number is required' }); skipped++; continue; }`. Move the duplicate-phone check inside `if (phone)` guard so phone-less rows skip it.",
+    "Step 5 — app/api/import/students/route.ts: After StudentModel.create succeeds, add a User provisioning block. If email is present: (1) normalizedEmail = email.toLowerCase(); (2) let user = await UserModel.findOne({ emailNormalized: normalizedEmail }).exec(); (3) if (!user): generate password via generateRandomPassword(), hash it, compute avatarInitials from firstName+lastName, create User with { name: firstName+' '+lastName, email: email, emailNormalized: normalizedEmail, passwordHash, phone: phone||undefined, status: 'active', avatarInitials }; (4) check MembershipModel.findOne({ userId: user._id, instituteId: resolveInstituteId(ctx) }) — if absent, create Membership with { userId, instituteId, role: 'student', status: 'active' }; (5) await StudentModel.findByIdAndUpdate(student._id, { $set: { userId: user._id, portalAccess: true, importedAccount: true } }). Wrap the entire User provisioning block in its own try/catch so a failure logs a warning but does not roll back the already-created Student.",
+    "Step 6 — app/api/import/students/route.ts: After the User provisioning block, add the WhatsApp notification. Import triggerInstituteWhatsAppAlert. After provisioning, inside the outer try block but after the student create: `if (phone) { const appUrl = process.env.NEXT_PUBLIC_APP_URL || ''; const emailLine = email ? ' — Registered email: ' + email : ''; triggerInstituteWhatsAppAlert({ instituteId: resolveInstituteId(ctx).toString(), ruleKey: 'importWelcomeAlert', phone, message: 'Namaste ' + firstName + '! Aapko ' + ctx.institute.name + ' ke portal mein add kar diya gaya hai. Login karne ke liye Google account use karein: ' + appUrl + '/login' + emailLine }).catch(() => {}); }`"
+  ],
+  "acceptance_criteria": [
+    "POST /api/import/students with a row containing only email (no phone) succeeds and creates the Student + User + Membership",
+    "POST /api/import/students with a row containing neither email nor phone returns an error entry 'Row X: either email or phone number is required' and skips the row",
+    "POST /api/import/students with a valid row creates a User with status='active' and a Membership with role='student' status='active'",
+    "Re-importing a row with the same email does not create a duplicate User (findOne guard works)",
+    "Student document has userId set and importedAccount:true after import",
+    "npm run build passes with no TypeScript errors"
+  ],
+  "verification": [
+    "Run `npm run build` from c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm — must exit 0 with no TypeScript errors",
+    "Start dev server and POST to /api/import/students with a test payload containing rows: one with email only, one with phone only, one with both, one with neither. Confirm the neither-row is rejected with the correct message and the others succeed."
+  ],
+  "blocked_reason": null,
+  "findings": "importWelcomeAlert added to WhatsAppAlertRuleKey union, DEFAULT_WHATSAPP_ALERTS, normalizeWhatsAppAlerts keys array, IInstitute TS interface, and InstituteSchema Mongoose sub-document (enabled:true default). Import route now accepts email-only rows; validation changed from 'firstName+phone required' to 'firstName required, then email OR phone required'. Duplicate-phone check guarded by `if (phone)`. After StudentModel.create, a User provisioning block runs when email is present: findOne by emailNormalized, create User with generateRandomPassword()+hashPassword() if absent, findOne Membership and create with role='student' status='active' if absent, then findByIdAndUpdate Student with { userId, portalAccess:true, importedAccount:true }. Provisioning errors are caught and logged without rolling back the Student. triggerInstituteWhatsAppAlert fires fire-and-forget when phone is present, using ruleKey='importWelcomeAlert'. UserModel and MembershipModel added to imports from '@/lib/server/models'. Build commit: b51ab8f."
+}
