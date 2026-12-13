@@ -97,10 +97,12 @@ async function getOverviewReport(ctx: AuthenticatedContext) {
 async function getFeeCollectionReport(ctx: AuthenticatedContext) {
   const now = new Date();
 
-  const [monthlyData, statusBreakdown, overdueFeeDocs] = await Promise.all([
+  const [monthlyData, statusBreakdown, totalFeeStats, overdueFeeDocs] = await Promise.all([
     StudentFeeModel.aggregate<AggMonthly>([
       { $match: withInstituteScope(ctx, {}) },
       { $unwind: "$payments" },
+      // Guard: skip payment subdocs with no paidDate so $dateToString never returns null
+      { $match: { "payments.paidDate": { $exists: true, $ne: null } } },
       { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$payments.paidDate" } }, collected: { $sum: "$payments.amount" }, count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
       { $limit: 12 },
@@ -108,6 +110,10 @@ async function getFeeCollectionReport(ctx: AuthenticatedContext) {
     StudentFeeModel.aggregate<AggFeeStatus>([
       { $match: withInstituteScope(ctx, {}) },
       { $group: { _id: "$status", count: { $sum: 1 }, totalDue: { $sum: "$dueAmount" } } },
+    ]),
+    StudentFeeModel.aggregate<{ _id: null; totalCollected: number; totalStudents: number }>([
+      { $match: withInstituteScope(ctx, {}) },
+      { $group: { _id: null, totalCollected: { $sum: "$paidAmount" }, totalStudents: { $sum: 1 } } },
     ]),
     StudentFeeModel.find(withInstituteScope(ctx, { dueAmount: { $gt: 0 } }))
       .populate<{ studentId: { _id: mongoose.Types.ObjectId; firstName: string; lastName: string; phone: string } }>("studentId", "firstName lastName phone")
@@ -149,6 +155,8 @@ async function getFeeCollectionReport(ctx: AuthenticatedContext) {
     data: {
       monthly:         monthlyData.map((d) => ({ month: d._id, collected: d.collected ?? 0, transactions: d.count ?? 0 })),
       statusBreakdown: statusBreakdown.map((d) => ({ status: d._id, count: d.count, totalDue: d.totalDue })),
+      totalCollected:  totalFeeStats[0]?.totalCollected ?? 0,
+      totalStudents:   totalFeeStats[0]?.totalStudents ?? 0,
       defaulters,
     },
   };
@@ -294,6 +302,8 @@ async function getRevenueReport(ctx: AuthenticatedContext) {
     StudentFeeModel.aggregate<{ _id: string; revenue: number }>([
       { $match: withInstituteScope(ctx, {}) },
       { $unwind: "$payments" },
+      // Guard: skip payment subdocs with no paidDate so $dateToString never returns null
+      { $match: { "payments.paidDate": { $exists: true, $ne: null } } },
       { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$payments.paidDate" } }, revenue: { $sum: "$payments.amount" } } },
       { $sort: { _id: 1 } },
       { $limit: 12 },
@@ -309,7 +319,8 @@ async function getRevenueReport(ctx: AuthenticatedContext) {
   return {
     report: "revenue",
     data: {
-      monthly:      monthlyRevenue.map((d) => ({ month: d._id, revenue: d.revenue })),
+      // UI reads m.collected and m.pending — map revenue → collected, pending defaults to 0
+      monthly:      monthlyRevenue.map((d) => ({ month: d._id, collected: d.revenue, pending: 0 })),
       total:        stats,
       recoveryRate: stats.totalBilled > 0 ? Math.round((stats.totalCollected / stats.totalBilled) * 100) : 0,
     },
@@ -347,7 +358,7 @@ async function getExamPerformanceReport(ctx: AuthenticatedContext) {
   const exams = await ExamModel.find(withInstituteScope(ctx, {})).lean().exec();
 
   const examRows = exams.map((doc) => {
-    const results = doc.results ?? [];
+    const results = Array.isArray(doc.results) ? doc.results : [];
     const presentResults = results.filter((r) => !r.isAbsent);
     const totalStudents = results.length;
     const avgScore =

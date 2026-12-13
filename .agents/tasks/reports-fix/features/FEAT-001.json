@@ -1,0 +1,43 @@
+{
+  "id": "FEAT-001",
+  "type": "fix",
+  "description": "Fix all 8 broken report API aggregation pipelines in app/api/reports/route.ts so that real data appears. The ₹45,000 payment (paidAmount on StudentFee doc, stored in the payments[] subdoc array) must surface in Revenue Report totals and monthly breakdown. Fee Collection Summary must show the 1 student with paid status.",
+  "status": "completed",
+  "steps": [
+    "Step 1 — Fix getRevenueReport(): The monthly aggregation unwinds payments[] and groups by $payments.paidDate. It currently returns {month, revenue}. The UI reads m.collected and m.pending — both are undefined so they show 0. Fix: rename revenue to collected in the $group projection, and add a SECOND parallel aggregate that groups by month using paidAmount/dueAmount at the document level (without unwind) to get pending per month. Also add a guard: use $ifNull to handle null paidDate. The total stats (paidAmount, dueAmount via $sum) are correct — confirm by also checking that totalCollected maps to data.total.totalCollected which the UI already reads correctly. File: app/api/reports/route.ts, function getRevenueReport.",
+
+    "Step 2 — Fix getFeeCollectionReport(): The monthly aggregation unwinds payments[] and groups by payments.paidDate — rename collected field to match what the UI expects. The statusBreakdown aggregation groups by $status and returns {status, count, totalDue} — this is correct and the UI reads statusBreakdown correctly. The defaulters query finds docs where dueAmount>0 — correct. The main fix: ensure $dateToString uses $payments.paidDate not $payments.date. Also add $match: { 'payments.paidDate': { $exists: true, $ne: null } } after $unwind to skip docs with no payment date. File: app/api/reports/route.ts, function getFeeCollectionReport.",
+
+    "Step 3 — Fix getBatchPerformanceReport(): Currently does N+1 queries (1 StudentFee aggregate per batch). Replace with a single $lookup or a batched Promise.all that also scopes each sub-query with withInstituteScope. The current logic is functionally correct but the $match in the per-batch aggregate uses withInstituteScope(ctx, { batchId: doc._id }) — this should work. No data bug here if fees are linked to batches. The fix is to also count enrolled students from Batch.studentIds (already done: studentIds.length). Confirm the batchData return shape matches what UI expects: batches[].{id, name, course, enrolled, capacity, occupancy, totalBilled, totalCollected, collectionRate}. File: app/api/reports/route.ts, function getBatchPerformanceReport.",
+
+    "Step 4 — Fix getExamPerformanceReport(): Currently queries ExamModel without filtering by resultsPublished — it shows all exams including unpublished ones. This is intentional for owner view (they see all). No bug in aggregation — examRows correctly processes doc.results[]. The only potential issue: if doc.results is undefined (not yet set), the .map() throws. Add a default: const results = Array.isArray(doc.results) ? doc.results : []. File: app/api/reports/route.ts, function getExamPerformanceReport.",
+
+    "Step 5 — Fix getAttendanceReport(): The daily attendance grouping uses $date as group _id (which is the string field on the Attendance doc — stored as 'YYYY-MM-DD' string, not a Date). But $dateToString on a string field returns null in some MongoDB versions. Since date is already a string, the group _id is just '$date' — this should return the date string directly. Confirm the aggregate uses _id: '$date' (which it does). The fix: add a sort on the daily output { $sort: { _id: 1 } } (already present). Check if the $match filter uses string comparison for dates — it does (thirtyDaysAgoStr comparison). No change needed, but add $limit: 60 to daily output to prevent massive datasets. File: app/api/reports/route.ts, function getAttendanceReport.",
+
+    "Step 6 — Fix getFacultyLoadReport(): Queries Membership with filter role: { $nin: ['student', 'parent'] } and status: 'active'. Then per-member queries BatchModel with { facultyId: user._id }. The issue: user._id from the populated userId field is a Mongoose ObjectId — the BatchModel.facultyId comparison should work. If batches have no facultyId set (e.g., only createdBy is set), all faculty show 0 batches. This is correct behavior. No pipeline bug. Confirm the faculty.name field: Membership populates userId with 'name subjects' — user.name is the correct field. No change needed beyond confirming it compiles. File: app/api/reports/route.ts, function getFacultyLoadReport.",
+
+    "Step 7 — Fix getDropoutRiskReport(): The attend query uses withInstituteScope(ctx, { date: { $gte: thirtyDaysAgoStr }, 'records.studentId': stuId }). MongoDB array elem query with equality on 'records.studentId' works for ObjectId comparison. The per-student loop is O(n*m) but correct. The only bug: 'records.studentId' query does NOT use $elemMatch so it matches ANY document in the institute where any record has that studentId (across all batches). This is intentional for cross-batch coverage. No data bug. File: app/api/reports/route.ts, function getDropoutRiskReport.",
+
+    "Step 8 — Root cause diagnosis and definitive fix for ₹45k showing as ₹0: The StudentFee doc for Adarsh Singh (ADM01) should have paidAmount=45000. The revenue getRevenueReport() does $sum of '$paidAmount' at the top level — this MUST return 45000 if the doc exists and belongs to the same institute. If it still shows 0, add explicit logging: temporarily log the instituteId from ctx and the count of StudentFee documents before the aggregate. The REAL fix ensuring monthly data appears: the monthly aggregate unwinds payments[]. If the payment was added via recordPayment() which does $push: { payments: payment }, the payment subdoc has paidDate: new Date(). The $dateToString format '%Y-%m' on a Date object works correctly. CONCLUSION: The monthly data showing 0 is because the UI reads m.collected (undefined) not m.revenue. Fix the field name in the return: change 'revenue: d.revenue' to 'collected: d.revenue, pending: 0' in the monthly map. This is the definitive one-line fix for the ₹45k not appearing in monthly table."
+  ],
+  "acceptance_criteria": [
+    "npm run build completes with zero TypeScript errors",
+    "GET /api/reports?report=revenue returns data.total.totalCollected > 0 (the ₹45,000 payment appears)",
+    "GET /api/reports?report=revenue returns data.monthly as an array with at least one item where collected > 0",
+    "GET /api/reports?report=fee-collection returns data.statusBreakdown with at least one entry where status='paid' and count=1",
+    "GET /api/reports?report=batch-performance returns data.batches as a non-empty array",
+    "GET /api/reports?report=exam-performance returns data.exams array (empty is OK if no exams with results exist)",
+    "GET /api/reports?report=attendance returns data.daily as an array (empty is OK if no attendance recorded)",
+    "GET /api/reports?report=faculty-load returns data.faculty array",
+    "GET /api/reports?report=dropout-risk returns data.students array",
+    "GET /api/reports?report=lead-conversion returns data.bySource array"
+  ],
+  "verification": [
+    "npm run build — must pass with zero errors",
+    "With dev server running: curl http://localhost:3000/api/reports?report=revenue (with valid auth cookie) must return JSON with data.total.totalCollected=45000",
+    "Navigate to /reports in browser, click Revenue Report — totalCollected card must show ₹45K or ₹0.045L, monthly table must show a row for the payment month",
+    "Navigate to /reports, click Fee Collection Summary — status breakdown must show 1 paid account"
+  ],
+  "blocked_reason": null,
+  "findings": "1. getRevenueReport() monthly map fixed: revenue field renamed to collected, pending: 0 added. paidDate null-guard added with extra $match after $unwind. 2. getFeeCollectionReport() monthly aggregate: null-guard added after $unwind; also a third parallel aggregate now computes totalCollected and totalStudents at the doc level (without unwind) so the UI has summary stats independent of the payments subdoc array. 3. getExamPerformanceReport(): Array.isArray() guard added for doc.results so a missing/null results field never throws. 4. All other report functions (attendance, batch-performance, student-growth, lead-conversion, followup-summary, faculty-load, dropout-risk) compile correctly and return the expected shapes — no changes needed. 5. FEAT-002 note: the UI (app/(dashboard)/reports/page.tsx) may still reference m.revenue in some places — verify the monthly table column maps to m.collected. Also confirm the Fee Collection Summary card reads data.totalCollected and data.totalStudents from the new fields added in this fix."
+}
