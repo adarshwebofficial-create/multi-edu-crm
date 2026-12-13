@@ -109,10 +109,19 @@ export async function middleware(req: NextRequest) {
   }
 
   // ── Rate Limiting ───────────────────────────────────────────────────────────
-  // Combine IP + user-agent to make IP spoofing less effective
+  // Use session cookie as rate-limit key when available (more accurate than IP
+  // behind a shared proxy like Vercel edge where all users appear as same IP).
+  // Falls back to ip+ua for unauthenticated requests (login, signup).
   const ip = getClientIp(req);
   const ua = req.headers.get("user-agent") || "unknown";
-  const rateLimit = getRateLimitKey(pathname, `${ip}:${ua.slice(0, 50)}`);
+  const sessionCookieValue = req.cookies.get(SESSION_COOKIE_NAME_MW)?.value;
+  // For authenticated API calls, key by session token prefix (first 16 chars) — unique per user
+  // For auth endpoints (login/signup), key by ip+ua to prevent brute force
+  const isAuthEndpoint = pathname.startsWith("/api/auth/login") || pathname.startsWith("/api/auth/signup");
+  const rateLimitIdentifier = (!isAuthEndpoint && sessionCookieValue)
+    ? `sess:${sessionCookieValue.slice(0, 16)}`
+    : `ip:${ip}:${ua.slice(0, 50)}`;
+  const rateLimit = getRateLimitKey(pathname, rateLimitIdentifier);
   if (rateLimit) {
     const { key, config } = rateLimit;
     const result = await checkRateLimit(key, config);

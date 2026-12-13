@@ -57,14 +57,20 @@ export interface RateLimitConfig {
 
 // Preset configs
 export const RATE_LIMITS = {
-  // Auth endpoints: 5 attempts per 15 minutes
+  // Auth endpoints: 5 attempts per 15 minutes (strict — brute force prevention)
   auth: { windowMs: 15 * 60 * 1000, maxRequests: 5 },
-  // General API: 60 requests per minute
-  api: { windowMs: 60 * 1000, maxRequests: 60 },
-  // Bulk operations: 5 per minute
-  bulk: { windowMs: 60 * 1000, maxRequests: 5 },
-  // Public widget: 10 per minute
-  widget: { windowMs: 60 * 1000, maxRequests: 10 },
+
+  // General API: 300 requests per minute per IP
+  // Dashboard users make many parallel calls (session, whatsapp status, rules,
+  // notifications, etc.) — 60/min was too low and caused false rate-limits.
+  api: { windowMs: 60 * 1000, maxRequests: 300 },
+
+  // Bulk operations: 10 per minute
+  bulk: { windowMs: 60 * 1000, maxRequests: 10 },
+
+  // Public widget: 30 per minute
+  widget: { windowMs: 60 * 1000, maxRequests: 30 },
+
   // Super admin claim: 3 per hour
   superAdmin: { windowMs: 60 * 60 * 1000, maxRequests: 3 },
 } as const;
