@@ -5,7 +5,7 @@ import { requireAuthWithOnboarding } from "@/lib/server/auth";
 import type { AuthenticatedContext } from "@/lib/server/auth";
 import {
   StudentModel, LeadModel, BatchModel, StudentFeeModel,
-  AttendanceModel, ExamModel, FollowUpModel, MembershipModel,
+  AttendanceModel, ExamModel, FollowUpModel, MembershipModel, InstituteModel,
 } from "@/lib/server/models";
 import { withInstituteScope } from "@/lib/server/tenant";
 import { ensureMongoConnected } from "@/lib/server/db";
@@ -15,28 +15,51 @@ const READ_ROLES = ["institute_owner", "admin", "accountant", "super_admin"];
 
 export async function GET(req: NextRequest) {
   return withApiHandler(async () => {
-    const ctx = await requireAuthWithOnboarding();
-    if (!READ_ROLES.includes(ctx.role)) {
+    const rawCtx = await requireAuthWithOnboarding();
+    if (!READ_ROLES.includes(rawCtx.role)) {
       throw ApiError.Forbidden("You do not have permission to view reports.");
-    }
-    if (
-      !hasPlanFeature(
-        ctx.institute.subscriptionPlan,
-        ctx.institute.subscriptionStatus,
-        ctx.institute.subscriptionExpiresAt,
-        "reports"
-      )
-    ) {
-      throw ApiError.Forbidden(
-        "Reports & Analytics are unlocked on the Growth plan (₹70/mo) and above. Upgrade your plan to view detailed reports.",
-        { code: "E_PLAN_LIMIT_REACHED" }
-      );
     }
 
     await ensureMongoConnected();
 
     const url = new URL(req.url);
     const report = url.searchParams.get("report") ?? "overview";
+
+    // Super admin has a synthetic institute (_id = "super_admin") in their session context.
+    // For reports, resolve a real institute: prefer ?instituteId=<id> query param,
+    // otherwise fall back to the first active institute in the database.
+    let ctx = rawCtx;
+    if (rawCtx.role === "super_admin") {
+      const qInstituteId = url.searchParams.get("instituteId");
+      let realInstitute = null;
+      if (qInstituteId && mongoose.Types.ObjectId.isValid(qInstituteId)) {
+        realInstitute = await InstituteModel.findById(new mongoose.Types.ObjectId(qInstituteId)).exec();
+      }
+      if (!realInstitute) {
+        // Fall back: pick first active institute (super_admin is usually managing one)
+        realInstitute = await InstituteModel.findOne({ status: "active" }).exec();
+      }
+      if (realInstitute) {
+        ctx = { ...rawCtx, institute: realInstitute } as typeof rawCtx;
+      } else {
+        // No institutes at all — return empty data gracefully
+        return { report: "overview", data: { totalStudents: 0, totalRevenue: 0, message: "No institutes found." } };
+      }
+    } else {
+      if (
+        !hasPlanFeature(
+          ctx.institute.subscriptionPlan,
+          ctx.institute.subscriptionStatus,
+          ctx.institute.subscriptionExpiresAt,
+          "reports"
+        )
+      ) {
+        throw ApiError.Forbidden(
+          "Reports & Analytics are unlocked on the Growth plan (₹70/mo) and above. Upgrade your plan to view detailed reports.",
+          { code: "E_PLAN_LIMIT_REACHED" }
+        );
+      }
+    }
 
     switch (report) {
       case "overview":          return getOverviewReport(ctx);
