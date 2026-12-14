@@ -93,7 +93,7 @@ interface AggAttDay {
  * can have paidAmount without payment subdocuments, so include that collected
  * balance once, using the ledger's last update date as its available date.
  */
-function monthlyCollectionsPipeline(totalField: "collected" | "revenue" = "collected") {
+function monthlyCollectionsPipeline(totalField: "collected" | "revenue" = "collected"): any[] {
   return [
     { $unwind: { path: "$payments", preserveNullAndEmptyArrays: true } },
     {
