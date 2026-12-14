@@ -96,6 +96,12 @@ async function verifyAtEdge(token: string, secret: string) {
 export async function middleware(req: NextRequest) {
   const { pathname, origin } = req.nextUrl;
 
+  // Public uptime probes should never be redirected to the login page, even
+  // when application auth configuration is unavailable.
+  if (pathname === "/health") {
+    return NextResponse.next();
+  }
+
   const envSecret = process.env.AUTH_SECRET;
   if (!envSecret) {
     // AUTH_SECRET is required — fail closed, not open
