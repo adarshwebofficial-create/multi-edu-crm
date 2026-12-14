@@ -353,6 +353,16 @@ export const attendanceSaveSchema = z.object({
 });
 export type AttendanceSaveInput = z.infer<typeof attendanceSaveSchema>;
 
+export const attendanceHolidaySchema = z.object({
+  batchId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid batch ID"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  name: z.string().trim().min(1, "Holiday name is required.").max(100),
+});
+export type AttendanceHolidayInput = z.infer<typeof attendanceHolidaySchema>;
+
+export const attendanceHolidayDeleteSchema = attendanceHolidaySchema.pick({ batchId: true, date: true });
+export type AttendanceHolidayDeleteInput = z.infer<typeof attendanceHolidayDeleteSchema>;
+
 export const attendanceQuerySchema = z.object({
   batchId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid batch ID"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD").optional(),

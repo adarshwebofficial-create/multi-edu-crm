@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn, getAvatarUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ContributionCalendar, type AttendanceCalendarEntry, type AttendanceDayStatus } from "@/components/attendance/ContributionCalendar";
 import {
   PiArrowLeft, PiWhatsappLogo, PiPencilSimple, PiTrash, PiX, PiCheck,
   PiFloppyDisk, PiCamera, PiUploadSimple, PiFilePdf, PiFileText,
@@ -74,6 +75,20 @@ const STATUS_COLOR: Record<string, string> = {
   active: "var(--color-success)", inactive: "var(--color-ink-muted)",
   dropped: "var(--color-danger)", alumni: "var(--color-gold-text)",
 };
+
+function attendanceCalendarEntries(history: any[], month: string): AttendanceCalendarEntry[] {
+  const days = new Map<string, any[]>();
+  history.filter((item) => item.date?.slice(0, 7) === month).forEach((item) => {
+    if (!days.has(item.date)) days.set(item.date, []);
+    days.get(item.date)!.push(item);
+  });
+  return Array.from(days.entries()).map(([date, items]) => {
+    if (items.every((item) => item.status === "holiday")) return { date, status: "holiday", summary: `${items.length} holiday` };
+    const statuses = new Set(items.filter((item) => item.status !== "holiday").map((item) => item.status));
+    const status = statuses.size === 1 ? [...statuses][0] as AttendanceDayStatus : "mixed";
+    return { date, status, summary: `${items.length} ${items.length === 1 ? "class" : "classes"}` };
+  });
+}
 
 // ── File & Image Converter Helper ───────────────────────────────────────────
 function fileToDataUrl(file: File, maxDim = 600, quality = 0.85): Promise<string> {
@@ -220,6 +235,8 @@ export default function StudentProfilePage() {
   const [feeLoading, setFeeLoading] = useState(false);
   const [attendanceData, setAttendanceData] = useState<any>(null);
   const [attLoading, setAttLoading] = useState(false);
+  const [attendanceMonth, setAttendanceMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [attendanceSelectedDate, setAttendanceSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   // Batch Transfer state
   const [showTransferModal, setShowTransferModal] = useState(false);
@@ -248,6 +265,9 @@ export default function StudentProfilePage() {
 
   // Edit form state — mirrors ApiStudent writable fields
   const [form, setForm] = useState<Partial<ApiStudent>>({});
+  const attendanceHistory: any[] = attendanceData?.history || [];
+  const attendanceCalendar = attendanceCalendarEntries(attendanceHistory, attendanceMonth);
+  const selectedAttendance = attendanceHistory.filter((item) => item.date === attendanceSelectedDate);
 
   // ── Fetch student ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -675,53 +695,31 @@ export default function StudentProfilePage() {
       )}
 
       {activeTab === "Attendance" && (
-        <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] p-5">
+        <div className="space-y-4">
           {attLoading ? (
-            <div className="py-12 text-center text-xs text-[var(--color-ink-muted)]">Loading attendance history...</div>
+            <div className="animate-pulse rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface)] py-16 text-center text-sm text-[var(--color-ink-muted)]">Loading attendance history...</div>
           ) : attendanceData ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-4 gap-3 text-center">
-                <div className="p-3 bg-[var(--color-canvas)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)]">
-                  <span className="text-[10px] font-heading font-600 uppercase text-[var(--color-ink-muted)] block">Attendance %</span>
-                  <span className="font-mono font-700 text-lg text-[var(--color-gold-text)]">{attendanceData.percentage}%</span>
-                </div>
-                <div className="p-3 bg-[var(--color-canvas)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)]">
-                  <span className="text-[10px] font-heading font-600 uppercase text-[var(--color-ink-muted)] block">Classes Held</span>
-                  <span className="font-mono font-700 text-lg text-[var(--color-ink)]">{attendanceData.totalDays}</span>
-                </div>
-                <div className="p-3 bg-[var(--color-canvas)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)]">
-                  <span className="text-[10px] font-heading font-600 uppercase text-[var(--color-ink-muted)] block">Present</span>
-                  <span className="font-mono font-700 text-lg text-[var(--color-success)]">{attendanceData.presentDays}</span>
-                </div>
-                <div className="p-3 bg-[var(--color-canvas)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)]">
-                  <span className="text-[10px] font-heading font-600 uppercase text-[var(--color-ink-muted)] block">Absent</span>
-                  <span className="font-mono font-700 text-lg text-[var(--color-danger)]">{attendanceData.absentDays}</span>
-                </div>
+            <>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {[
+                  { label: "Attendance", value: `${attendanceData.percentage}%`, color: "#1E40AF" },
+                  { label: "Classes", value: attendanceData.totalDays, color: "var(--color-ink)" },
+                  { label: "Present", value: attendanceData.presentDays + (attendanceData.lateDays || 0), color: "#168A55" },
+                  { label: "Absent", value: attendanceData.absentDays, color: "#75808D" },
+                  { label: "Leave", value: attendanceData.leaveDays || 0, color: "#D9762D" },
+                ].map((stat) => <div key={stat.label} className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 py-2.5 shadow-sm"><span className="block text-[9px] font-semibold uppercase tracking-wider text-[var(--color-ink-muted)]">{stat.label}</span><span className="mt-1 block font-mono text-lg font-bold" style={{ color: stat.color }}>{stat.value}</span></div>)}
               </div>
-
-              <div>
-                <h4 className="font-heading font-600 text-xs uppercase tracking-wider text-[var(--color-ink-muted)] mb-2">Recent Attendance Log</h4>
-                {attendanceData.history?.length === 0 ? (
-                  <p className="text-xs text-[var(--color-ink-muted)] py-4 text-center">No attendance logged yet for this student.</p>
-                ) : (
-                  <div className="divide-y divide-[var(--color-hairline)] border border-[var(--color-hairline)] rounded-[var(--radius-sm)] overflow-hidden text-xs">
-                    {attendanceData.history.map((h: any, i: number) => (
-                      <div key={i} className="flex justify-between items-center p-2.5 bg-[var(--color-surface)]">
-                        <span className="font-mono">{h.date}</span>
-                        <span className={cn(
-                          "badge text-[10px] uppercase font-mono",
-                          h.status === "present" ? "badge-success" : h.status === "late" ? "badge-gold" : "badge-danger"
-                        )}>
-                          {h.status}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+              <ContributionCalendar month={attendanceMonth} entries={attendanceCalendar} selectedDate={attendanceSelectedDate} onSelectDate={setAttendanceSelectedDate} onMonthChange={(nextMonth) => { setAttendanceMonth(nextMonth); setAttendanceSelectedDate(`${nextMonth}-01`); }} />
+              <section aria-live="polite" className="overflow-hidden rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface)] shadow-sm">
+                <div className="border-b border-[var(--color-hairline)] px-4 py-3"><h4 className="text-sm font-semibold text-[var(--color-ink)]">{new Date(`${attendanceSelectedDate}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h4><p className="text-xs text-[var(--color-ink-muted)]">{selectedAttendance.length ? `${selectedAttendance.length} class record${selectedAttendance.length === 1 ? "" : "s"}` : "No class recorded on this day"}</p></div>
+                {!selectedAttendance.length ? <p className="px-4 py-5 text-sm text-[var(--color-ink-muted)]">No attendance record for this date.</p> : <div className="divide-y divide-[var(--color-hairline)]">{selectedAttendance.map((item, index) => {
+                  const tone = item.status === "holiday" ? "#5868CF" : item.status === "present" ? "#168A55" : item.status === "absent" ? "#75808D" : item.status === "late" || item.status === "excused" ? "#D9762D" : "#1685A8";
+                  return <div key={`${item.batchId || item.date}-${index}`} className="flex items-start justify-between gap-3 px-4 py-3"><div><p className="text-sm font-semibold text-[var(--color-ink)]">{item.batchName || "Class"}</p><p className="text-xs text-[var(--color-ink-muted)]">{[item.course, item.subject].filter(Boolean).join(" · ")}</p>{(item.remarks || item.holidayName) && <p className="mt-1 text-xs text-[var(--color-ink-secondary)]">{item.holidayName || item.remarks}</p>}</div><span className="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase" style={{ color: tone, borderColor: `${tone}40`, backgroundColor: `${tone}12` }}>{item.status === "excused" ? "Leave" : item.status}</span></div>;
+                })}</div>}
+              </section>
+            </>
           ) : (
-            <div className="py-8 text-center text-xs text-[var(--color-ink-muted)]">
+            <div className="rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface)] py-8 text-center text-sm text-[var(--color-ink-muted)]">
               No attendance records logged yet for this student.
             </div>
           )}

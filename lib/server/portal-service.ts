@@ -128,27 +128,65 @@ export async function getPortalMe(ctx: AuthenticatedContext) {
 export async function getPortalAttendance(ctx: AuthenticatedContext) {
   await ensureMongoConnected();
   const student = await getOwnStudent(ctx);
-  const docs = await AttendanceModel.find(
-    withInstituteScope(ctx, { "records.studentId": student._id })
-  ).sort({ date: 1 }).lean().exec();
+  const [batches, markedDocs] = await Promise.all([
+    BatchModel.find(withInstituteScope(ctx, { studentIds: student._id })).select("_id name course subject").lean().exec(),
+    AttendanceModel.find(withInstituteScope(ctx, { "records.studentId": student._id }))
+      .populate("batchId", "name course subject")
+      .sort({ date: 1 })
+      .lean()
+      .exec(),
+  ]);
+  const batchIds = batches.map((batch: any) => batch._id);
+  const holidays = batchIds.length > 0
+    ? await AttendanceModel.find(withInstituteScope(ctx, { batchId: { $in: batchIds }, dayType: "holiday" }))
+        .populate("batchId", "name course subject")
+        .sort({ date: 1 })
+        .lean()
+        .exec()
+    : [];
+  const docs = [...markedDocs, ...holidays].sort((a: any, b: any) => a.date.localeCompare(b.date));
 
-  const history: Array<{ date: string; status: string; remarks?: string }> = [];
+  const history: Array<{ date: string; status: string; remarks?: string; holidayName?: string; batchId?: string; batchName?: string; course?: string; subject?: string }> = [];
   let present = 0;
   let absent = 0;
   let late = 0;
-  for (const doc of docs) {
+  let leave = 0;
+  let holiday = 0;
+  for (const doc of docs as any[]) {
+    if (doc.dayType === "holiday") {
+      holiday++;
+      history.push({
+        date: doc.date,
+        status: "holiday",
+        holidayName: doc.holidayName || "Holiday",
+        batchId: doc.batchId?._id?.toString() || doc.batchId?.toString(),
+        batchName: doc.batchId?.name || "Class",
+        course: doc.batchId?.course || "",
+        subject: doc.batchId?.subject || "",
+      });
+      continue;
+    }
     const rec: any = (doc.records || []).find((r: any) => r.studentId.toString() === student._id.toString());
     if (rec) {
-      history.push({ date: doc.date, status: rec.status, remarks: rec.remarks });
+      history.push({
+        date: doc.date,
+        status: rec.status,
+        remarks: rec.remarks,
+        batchId: doc.batchId?._id?.toString() || doc.batchId?.toString(),
+        batchName: doc.batchId?.name || "Class",
+        course: doc.batchId?.course || "",
+        subject: doc.batchId?.subject || "",
+      });
       if (rec.status === "present") present++;
       else if (rec.status === "absent") absent++;
       else if (rec.status === "late") late++;
+      else if (rec.status === "excused") leave++;
     }
   }
-  const total = history.length;
+  const total = present + absent + late + leave;
   const pct = total > 0 ? Math.round(((present + late) / total) * 100) : 100;
 
-  return { total, present, absent, late, percent: pct, history };
+  return { total, present, absent, late, leave, holiday, percent: pct, history };
 }
 
 export async function getPortalFees(ctx: AuthenticatedContext) {

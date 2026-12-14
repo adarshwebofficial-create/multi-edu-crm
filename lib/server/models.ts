@@ -1059,6 +1059,8 @@ export interface IAttendance extends Document {
   batchId: mongoose.Types.ObjectId;
   date: string; // YYYY-MM-DD
   records: IAttendanceRecord[];
+  dayType?: "class" | "holiday";
+  holidayName?: string;
   markedBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -1097,6 +1099,13 @@ const AttendanceSchema = new Schema<IAttendance>(
       match: /^\d{4}-\d{2}-\d{2}$/,
     },
     records: [AttendanceRecordSchema],
+    dayType: {
+      type: String,
+      enum: ["class", "holiday"],
+      default: "class",
+      index: true,
+    },
+    holidayName: { type: String, trim: true, maxlength: 100 },
     markedBy: {
       type: Schema.Types.ObjectId,
       ref: "User",

@@ -6,13 +6,14 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { useAuth } from "@/lib/auth";
 import { getPlanConfig, hasPlanFeature } from "@/lib/plans";
 import { UpgradePlanModal } from "@/components/billing/UpgradePlanModal";
+import { ContributionCalendar, type AttendanceCalendarEntry, type AttendanceDayStatus } from "@/components/attendance/ContributionCalendar";
 import {
   PiCheckCircle, PiXCircle, PiClock, PiFloppyDisk,
-  PiCalendarBlank, PiUsersThree, PiCheck,
-  PiSpinner, PiWhatsappLogo, PiPrinter, PiDownloadSimple, PiLockKey,
+  PiUsersThree, PiCheck,
+  PiSpinner, PiPrinter, PiDownloadSimple, PiLockKey,
 } from "react-icons/pi";
 
-type AttStatus = "present" | "absent" | "late" | null;
+type AttStatus = "present" | "absent" | "late" | "excused" | null;
 
 interface BatchOption {
   id: string;
@@ -46,6 +47,11 @@ const STATUS_CONFIG = {
     icon: <PiClock size={15} />,
     activeClass: "bg-[var(--color-gold)] border-[var(--color-gold)] text-white shadow-sm",
   },
+  excused: {
+    label: "Leave",
+    icon: <PiCheckCircle size={15} />,
+    activeClass: "bg-[#F08B42] border-[#D97329] text-white shadow-sm",
+  },
 } as const;
 
 export default function AttendancePage() {
@@ -72,6 +78,16 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [view, setView] = useState<"mark" | "history">("mark");
+  const [historyMonth, setHistoryMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [historyDays, setHistoryDays] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historySelectedDate, setHistorySelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [historySelectedSession, setHistorySelectedSession] = useState<string | null>(null);
+  const [holidayName, setHolidayName] = useState("");
+  const [markingHoliday, setMarkingHoliday] = useState(false);
+  const [isHoliday, setIsHoliday] = useState(false);
 
   // Load batches first
   useEffect(() => {
@@ -101,6 +117,8 @@ export default function AttendancePage() {
       const json = await res.json();
       if (json.success) {
         setRecords(json.data.records || []);
+        setIsHoliday(json.data.dayType === "holiday");
+        setHolidayName(json.data.holidayName || "");
       }
     } catch {
       // silent
@@ -112,6 +130,38 @@ export default function AttendancePage() {
   useEffect(() => {
     fetchAttendance();
   }, [fetchAttendance]);
+
+  const fetchHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const res = await fetch(`/api/attendance/history?month=${historyMonth}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error?.message || "Could not load attendance history.");
+      setHistoryDays(json.data.days || []);
+    } catch (error: any) {
+      setHistoryError(error.message || "Could not load attendance history.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyMonth]);
+
+  useEffect(() => { if (view === "history") void fetchHistory(); }, [view, fetchHistory]);
+
+  const historyEntries = historyDays.map((day: any): AttendanceCalendarEntry => {
+    const sessions = day.sessions || [];
+    const attendanceSessions = sessions.filter((session: any) => session.dayType !== "holiday");
+    let status: AttendanceDayStatus = "holiday";
+    if (attendanceSessions.length) {
+      const total = attendanceSessions.reduce((sum: number, session: any) => sum + session.presentCount + session.lateCount + session.absentCount + session.leaveCount, 0);
+      const attended = attendanceSessions.reduce((sum: number, session: any) => sum + session.presentCount + session.lateCount, 0);
+      const absent = attendanceSessions.reduce((sum: number, session: any) => sum + session.absentCount, 0);
+      status = total > 0 && attended / total >= 0.8 ? "present" : total > 0 && absent / total >= 0.8 ? "absent" : "mixed";
+    }
+    return { date: day.date, status, summary: `${sessions.length} ${sessions.length === 1 ? "batch" : "batches"}` };
+  });
+  const selectedHistoryDay = historyDays.find((day: any) => day.date === historySelectedDate);
+  const selectedHistorySession = selectedHistoryDay?.sessions?.find((session: any) => session.id === historySelectedSession);
 
   function markStatus(studentId: string, status: AttStatus) {
     setRecords((prev) =>
@@ -194,12 +244,53 @@ export default function AttendancePage() {
       const json = await res.json();
       if (json.success) {
         setSaved(true);
+        setIsHoliday(false);
+        setHolidayName("");
         setTimeout(() => setSaved(false), 2500);
       }
     } catch {
       // silent
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleMarkHoliday() {
+    if (!selectedBatch || !holidayName.trim()) return;
+    setMarkingHoliday(true);
+    try {
+      const res = await fetch("/api/attendance/holiday", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batchId: selectedBatch, date: selectedDate, name: holidayName.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error?.message || "Could not mark holiday.");
+      setIsHoliday(true);
+      setRecords((current) => current.map((record) => ({ ...record, status: null })));
+    } catch (error: any) {
+      window.alert(error.message || "Could not mark holiday.");
+    } finally {
+      setMarkingHoliday(false);
+    }
+  }
+
+  async function handleClearHoliday() {
+    if (!selectedBatch || !isHoliday) return;
+    if (!window.confirm(`Clear the holiday for ${selectedDate}? This will only remove the holiday marker.`)) return;
+    setMarkingHoliday(true);
+    try {
+      const query = new URLSearchParams({ batchId: selectedBatch, date: selectedDate });
+      const res = await fetch(`/api/attendance/holiday?${query}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error?.message || "Could not clear holiday.");
+      setIsHoliday(false);
+      setHolidayName("");
+      await fetchAttendance();
+    } catch (error: any) {
+      window.alert(error.message || "Could not clear holiday.");
+    } finally {
+      setMarkingHoliday(false);
     }
   }
 
@@ -228,7 +319,13 @@ export default function AttendancePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] p-1">
+            {([ ["mark", "Mark attendance"], ["history", "Browse history"] ] as const).map(([key, label]) => (
+              <button key={key} type="button" onClick={() => setView(key)} className={cn("rounded-lg px-3 py-2 text-xs font-semibold transition", view === key ? "bg-[#1E40AF] text-white shadow-sm" : "text-[var(--color-ink-secondary)] hover:bg-[var(--color-canvas)]")}>{label}</button>
+            ))}
+          </div>
+          {view === "mark" && <div className="flex items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -269,13 +366,48 @@ export default function AttendancePage() {
             size="sm"
             icon={saving ? <PiSpinner size={14} className="animate-spin" /> : <PiFloppyDisk size={14} />}
             onClick={handleSave}
-            disabled={saving || total === 0}
+            disabled={saving || total === 0 || marked === 0}
           >
             {saving ? "Saving..." : "Save Attendance"}
           </Button>
-        </div>
+          </div>}
       </div>
+       </div>
 
+      {view === "history" ? (
+      <div className="space-y-5">
+        {historyError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{historyError}</div>}
+        <ContributionCalendar month={historyMonth} entries={historyEntries} selectedDate={historySelectedDate} onSelectDate={(date) => { setHistorySelectedDate(date); setHistorySelectedSession(null); }} onMonthChange={(nextMonth) => { setHistoryMonth(nextMonth); setHistorySelectedDate(`${nextMonth}-01`); setHistorySelectedSession(null); }} busy={historyLoading} />
+        <section aria-live="polite" className="overflow-hidden rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface)] shadow-sm">
+          <div className="border-b border-[var(--color-hairline)] px-4 py-3 sm:px-5">
+            <h2 className="text-sm font-semibold text-[var(--color-ink)]">{new Date(`${historySelectedDate}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
+            <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">{selectedHistoryDay?.sessions?.length || 0} class or batch records</p>
+          </div>
+          {!selectedHistoryDay?.sessions?.length ? <p className="px-5 py-7 text-sm text-[var(--color-ink-muted)]">No attendance or holiday has been recorded for this date.</p> : (
+            <div className="divide-y divide-[var(--color-hairline)]">
+              {selectedHistoryDay.sessions.map((session: any) => (
+                <button key={session.id} type="button" onClick={() => setHistorySelectedSession(session.id)} aria-pressed={historySelectedSession === session.id} className={cn("flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[var(--color-canvas)] sm:px-5", historySelectedSession === session.id && "bg-blue-50/70")}>
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold text-[var(--color-ink)]">{session.batchName}</span><span className="mt-0.5 block truncate text-xs text-[var(--color-ink-muted)]">{session.course}{session.subject ? ` · ${session.subject}` : ""}{session.dayType === "holiday" ? ` · ${session.holidayName}` : ""}</span></span>
+                  <span className="shrink-0 text-right"><span className="block text-xs font-semibold text-[var(--color-ink)]">{session.dayType === "holiday" ? "Holiday" : `${session.percentage}% present`}</span><span className="text-[10px] text-[var(--color-ink-muted)]">{session.dayType === "holiday" ? "Class closed" : `${session.totalStudents} students · by ${session.markedBy}`}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+          {selectedHistorySession && selectedHistorySession.dayType !== "holiday" && (
+            <div className="border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-secondary)]">{selectedHistorySession.batchName} · Student roster</h3><span className="text-[10px] text-[var(--color-ink-muted)]">{selectedHistorySession.records.length} students</span></div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {selectedHistorySession.records.map((record: any) => {
+                  const tone = record.status === "present" ? "#168A55" : record.status === "absent" ? "#75808D" : record.status === "excused" ? "#D9762D" : "#C68A1A";
+                  return <div key={record.studentId} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 py-2"><span className="min-w-0"><span className="block truncate text-xs font-semibold text-[var(--color-ink)]">{record.studentName}</span><span className="text-[10px] text-[var(--color-ink-muted)]">{record.admissionNumber || "—"}</span></span><span className="shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase" style={{ color: tone, backgroundColor: `${tone}14` }}>{record.status === "excused" ? "Leave" : record.status}</span></div>;
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+      ) : (
+      <>
       {/* Selectors Bar */}
       <div className="bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-[var(--radius-md)] p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -318,6 +450,24 @@ export default function AttendancePage() {
           </div>
         )}
       </div>
+
+      <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-[#D9DDFB] bg-[#F6F7FF] px-4 py-3 sm:flex-row sm:items-center">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[#3949AB]">{isHoliday ? `Holiday marked: ${holidayName || "Institute holiday"}` : "Mark this class day as a holiday"}</p>
+          <p className="mt-0.5 text-[10px] text-[var(--color-ink-muted)]">Holiday dates stay out of attendance percentage calculations.</p>
+        </div>
+        {isHoliday ? (
+          <Button variant="secondary" size="sm" onClick={handleClearHoliday} disabled={markingHoliday || !selectedBatch}>
+            {markingHoliday ? "Updating..." : "Clear holiday"}
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            <input value={holidayName} onChange={(event) => setHolidayName(event.target.value)} maxLength={100} placeholder="Holiday name" aria-label="Holiday name" className="h-9 min-w-0 rounded-lg border border-[#CDD3F4] bg-white px-3 text-xs text-[var(--color-ink)] outline-none focus:ring-2 focus:ring-[#6374D9]" />
+            <Button variant="secondary" size="sm" onClick={handleMarkHoliday} disabled={markingHoliday || !holidayName.trim() || !selectedBatch}>{markingHoliday ? "Saving..." : "Mark holiday"}</Button>
+          </div>
+        )}
+      </div>
+      {isHoliday && <div className="mb-5 rounded-xl border border-[#CBD0FB] bg-[#EEF0FF] px-4 py-3 text-xs text-[#3949AB]">Holiday is active. Mark students and save attendance to convert this date back to a class day.</div>}
 
       {/* Stats row */}
       {total > 0 && (
@@ -376,7 +526,7 @@ export default function AttendancePage() {
 
               {/* Status buttons */}
               <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                {(["present", "absent", "late"] as const).map((st) => {
+                {(["present", "absent", "late", "excused"] as const).map((st) => {
                   const cfg = STATUS_CONFIG[st];
                   const isActive = r.status === st;
                   return (
@@ -400,6 +550,9 @@ export default function AttendancePage() {
             </div>
           ))}
         </div>
+      )}
+
+      </>
       )}
 
       {/* Plan Upgrade Modal */}
