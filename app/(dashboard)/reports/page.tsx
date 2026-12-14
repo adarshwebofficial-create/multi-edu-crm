@@ -1112,7 +1112,10 @@ export default function ReportsPage() {
       const res = await fetch(`/api/reports?report=${reportConfig.apiReport}`);
       const json = await res.json().catch(() => null);
       if (res.ok) {
-        setReportData(json?.data ?? null);
+        // withApiHandler wraps the report payload in an API envelope, and the
+        // report handler itself returns { report, data }. Report views consume
+        // that inner data object (totals, monthly rows, etc.).
+        setReportData(json?.data?.data ?? null);
       } else {
         const msg = json?.error || json?.message || `Error ${res.status}`;
         setReportError(msg);

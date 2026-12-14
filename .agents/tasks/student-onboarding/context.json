@@ -1,0 +1,31 @@
+{
+  "project_type": "Next.js 16 App Router, TypeScript, MongoDB/Mongoose, multi-tenant coaching CRM",
+  "language": "TypeScript",
+  "build_system": "Next.js with npm. No monorepo. Single package.json at workspace root. Node options: --max-old-space-size=4096.",
+  "test_framework": "None — no test runner configured. Verification is TypeScript type-check via build.",
+  "build_command": "npm run build",
+  "test_command": "npm run build",
+  "verification_instructions": "Run `npm run build` from the workspace root (c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm). A clean exit with no TypeScript errors confirms correctness. For runtime tests, run `npm run dev` and test the affected routes manually.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows (win32/bash). Do not restart dev server if running. Work only inside the workspace root. Relative paths in commands must be run from c:\\Users\\Adarsh\\Desktop\\agency\\multi-edu-crm\\expecto-edu-crm.",
+  "contribution_requirements": "No AGENTS.md found. Follow existing code conventions: withApiHandler wrapper for route handlers, withInstituteScope for all tenant queries, resolveInstituteId/resolveUserId for audit fields, requireAuthWithOnboarding for dashboard routes.",
+  "key_patterns": "1) Routes use `withApiHandler(async () => { ... })` wrapper from lib/server/errors.ts. 2) All tenant queries use `withInstituteScope(ctx, filter)`. 3) User passwords: bcryptjs via `hashPassword()` from lib/server/password.ts. 4) Random passwords: `generateRandomPassword()` from lib/server/password.ts. 5) Google-only users have `passwordHash = 'google_oauth_no_password'`. 6) `triggerInstituteWhatsAppAlert` is fire-and-forget, never throws. 7) Student schema has `strict: false` so extra fields persist without schema changes. 8) `emailNormalized` is the dedup key on UserModel, indexed as unique. 9) MembershipSchema has unique index on `{userId, instituteId}` — always findOne before create.",
+  "relevant_files": [
+    "app/api/import/students/route.ts",
+    "app/(dashboard)/import/page.tsx",
+    "app/(dashboard)/import/types.ts",
+    "lib/server/models.ts",
+    "lib/server/whatsapp-alerts.ts",
+    "lib/server/auth-service.ts",
+    "lib/server/password.ts",
+    "lib/server/portal-service.ts",
+    "app/api/portal/me/route.ts",
+    "app/(portal)/portal/page.tsx",
+    "app/api/super-admin/users/route.ts",
+    "app/api/super-admin/stats/route.ts",
+    "lib/server/tenant.ts",
+    "lib/server/roles.ts",
+    "lib/server/auth.ts"
+  ],
+  "directory_structure": "app/(auth)/ — login/register/onboarding pages; app/(dashboard)/ — owner/admin CRM pages; app/(portal)/ — student portal pages; app/(super-admin)/ — platform admin pages; app/api/ — all API routes; lib/server/ — all server-side services, models, auth; components/ — shared UI components; hooks/ — SWR hooks"
+}

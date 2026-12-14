@@ -17,6 +17,13 @@ const ROLE_LABELS: Record<string, string> = {
   accountant: "Accountant", student: "Student", parent: "Parent",
 };
 
+const formatINR = (amount: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+
 export default function SuperAdminSecurityPage() {
   const { data, isLoading } = useApi("/api/super-admin/security");
 
@@ -69,8 +76,8 @@ export default function SuperAdminSecurityPage() {
         {[
           { label: "Total Users", val: platform.totalUsers, icon: PiUser, color: "text-[#2563EB]", bg: "bg-[#EFF6FF]" },
           { label: "Audit Logs", val: security.totalAuditLogs, sub: `${security.auditLogsLast24h} in 24h`, icon: PiShield, color: "text-[#D97706]", bg: "bg-[#FEF3C7]" },
-          { label: "Total Collected", val: `₹${((finance.totalCollected || 0) / 100000).toFixed(1)}L`, icon: PiKey, color: "text-[#16A34A]", bg: "bg-[#F0FDF4]" },
-          { label: "Total Due", val: `₹${((finance.totalDue || 0) / 100000).toFixed(1)}L`, icon: PiWarning, color: "text-[#DC2626]", bg: "bg-[#FEF2F2]" },
+          { label: "Total Collected", val: formatINR(finance.totalCollected), icon: PiKey, color: "text-[#16A34A]", bg: "bg-[#F0FDF4]" },
+          { label: "Total Due", val: formatINR(finance.totalDue), icon: PiWarning, color: "text-[#DC2626]", bg: "bg-[#FEF2F2]" },
         ].map((k) => {
           const Icon = k.icon;
           return (

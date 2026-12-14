@@ -88,6 +88,33 @@ interface AggAttDay {
   present: number; absent: number; late: number; total: number;
 }
 
+/**
+ * Payment history is the source of truth when present. Imported fee ledgers
+ * can have paidAmount without payment subdocuments, so include that collected
+ * balance once, using the ledger's last update date as its available date.
+ */
+function monthlyCollectionsPipeline(totalField: "collected" | "revenue" = "collected") {
+  return [
+    { $unwind: { path: "$payments", preserveNullAndEmptyArrays: true } },
+    {
+      $set: {
+        collectionAmount: { $ifNull: ["$payments.amount", "$paidAmount"] },
+        collectionDate: { $ifNull: ["$payments.paidDate", { $ifNull: ["$updatedAt", "$createdAt"] }] },
+      },
+    },
+    { $match: { collectionAmount: { $gt: 0 }, collectionDate: { $exists: true, $ne: null } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: "%Y-%m", date: "$collectionDate" } },
+        [totalField]: { $sum: "$collectionAmount" },
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { _id: 1 } },
+    { $limit: 12 },
+  ];
+}
+
 // ── Report functions ──────────────────────────────────────────────────────────
 
 async function getOverviewReport(ctx: AuthenticatedContext) {
@@ -123,12 +150,7 @@ async function getFeeCollectionReport(ctx: AuthenticatedContext) {
   const [monthlyData, statusBreakdown, totalFeeStats, overdueFeeDocs] = await Promise.all([
     StudentFeeModel.aggregate<AggMonthly>([
       { $match: withInstituteScope(ctx, {}) },
-      { $unwind: "$payments" },
-      // Guard: skip payment subdocs with no paidDate so $dateToString never returns null
-      { $match: { "payments.paidDate": { $exists: true, $ne: null } } },
-      { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$payments.paidDate" } }, collected: { $sum: "$payments.amount" }, count: { $sum: 1 } } },
-      { $sort: { _id: 1 } },
-      { $limit: 12 },
+      ...monthlyCollectionsPipeline(),
     ]),
     StudentFeeModel.aggregate<AggFeeStatus>([
       { $match: withInstituteScope(ctx, {}) },
@@ -324,12 +346,7 @@ async function getRevenueReport(ctx: AuthenticatedContext) {
   const [monthlyRevenue, totalStats] = await Promise.all([
     StudentFeeModel.aggregate<{ _id: string; revenue: number }>([
       { $match: withInstituteScope(ctx, {}) },
-      { $unwind: "$payments" },
-      // Guard: skip payment subdocs with no paidDate so $dateToString never returns null
-      { $match: { "payments.paidDate": { $exists: true, $ne: null } } },
-      { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$payments.paidDate" } }, revenue: { $sum: "$payments.amount" } } },
-      { $sort: { _id: 1 } },
-      { $limit: 12 },
+      ...monthlyCollectionsPipeline("revenue"),
     ]),
     StudentFeeModel.aggregate<{ _id: null; totalBilled: number; totalCollected: number; totalDue: number }>([
       { $match: withInstituteScope(ctx, {}) },
