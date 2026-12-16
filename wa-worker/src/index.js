@@ -14,6 +14,14 @@ if (!MONGODB_URI) {
   process.exit(1);
 }
 
+// Prevent transient Baileys WebSocket/network errors from crashing the worker process
+process.on("unhandledRejection", (reason) => {
+  console.error("[WA-Worker] Unhandled Rejection:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[WA-Worker] Uncaught Exception:", err);
+});
+
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
